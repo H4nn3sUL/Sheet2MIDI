@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sheet2MIDI · Studio</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><div class="mark" aria-hidden="true">♫</div><div><strong>Sheet2MIDI</strong><small>LOCAL STUDIO</small></div></div>
+    <div class="top-actions"><span class="local"><i></i> Lokal</span><button id="settingsOpen" class="secondary">Einstellungen</button></div>
+  </header>
+  <main>
+    <section class="intro">
+      <div class="eyebrow">NOTEN-REKONSTRUKTION</div>
+      <h1>Von Noten zu MIDI</h1>
+      <p>Notenbilder und PDFs lokal erkennen und als MIDI exportieren.</p>
+    </section>
+    <div id="engines" class="engines" aria-live="polite"></div>
+    <section class="panel optionsPanel">
+      <div class="panelHead"><div><div class="eyebrow">KONVERTIERUNG</div><h2>Exportoptionen</h2></div></div>
+      <div class="optionsBody">
+        <div class="fields">
+          <label>Standard-BPM<input id="defaultBpm" type="number" min="20" max="300" value="120"></label>
+          <label>BPM-Override (leer = erkannt)<input id="overrideBpm" type="number" min="20" max="300" placeholder="Automatisch"></label>
+          <label>Transposition (Halbtöne)<input id="transpose" type="number" min="-24" max="24" value="0"></label>
+          <label>PDF-Seiten<input id="pdfPages" placeholder="Alle, z. B. 1-3,5"></label>
+        </div>
+        <div class="formatChoices">
+          <span>MIDI inklusive</span>
+          <label><input type="checkbox" value="musicxml"> MusicXML</label>
+          <label><input type="checkbox" value="mxl"> MXL</label>
+          <label><input type="checkbox" value="wav"> WAV</label>
+          <label><input type="checkbox" value="mp3"> MP3</label>
+          <label><input type="checkbox" value="ogg"> OGG</label>
+        </div>
+      </div>
+    </section>
+    <div class="workspace">
+      <div class="maincol">
+        <section id="drop" class="drop" tabindex="0" role="button" aria-label="Dateien auswählen oder hier ablegen">
+          <div class="uploadIcon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m-5 5 5-5 5 5M4 16v4h16v-4"/></svg></div>
+          <h2>Dateien hier ablegen</h2>
+          <p>PNG, JPG, TIFF oder PDF · bis 100 MB je Datei</p>
+          <button id="choose" class="primary">Dateien auswählen</button>
+        </section>
+        <section class="panel queuePanel">
+          <div class="panelHead"><div><div class="eyebrow">VERARBEITUNG</div><h2>Warteschlange <span id="count" class="count">0</span></h2></div></div>
+          <div id="queue" class="queue"><p class="empty">Noch keine Dateien hinzugefügt.</p></div>
+        </section>
+      </div>
+      <aside class="panel inspector">
+        <div class="panelHead"><div><div class="eyebrow">DETAILS</div><h2>Vorschau</h2></div></div>
+        <div id="preview" class="preview"><span>Original erscheint hier</span></div>
+        <div id="details" class="details"><p class="empty">Wähle einen Eintrag aus der Warteschlange.</p></div>
+        <div class="diagnostic">
+          <button id="diagnose" class="secondary" disabled>OMR-Diagnose</button>
+          <select id="diagSelect" hidden aria-label="Diagnosebild"></select>
+          <div id="diagPreview" class="preview" hidden></div>
+        </div>
+      </aside>
+    </div>
+    <section class="panel logPanel"><div class="panelHead"><div><div class="eyebrow">DIAGNOSE</div><h2>Protokoll</h2></div><button id="logToggle" class="secondary">Aufklappen</button></div><pre id="log" hidden></pre></section>
+    <p id="notice" role="status" class="notice"></p>
+  </main>
+  <dialog id="settings">
+    <form id="settingsForm">
+      <div class="panelHead"><div><div class="eyebrow">LOKAL</div><h2>Einstellungen</h2></div><button type="button" id="settingsClose" class="secondary">Schließen</button></div>
+      <p class="hint">Leere Pfade verwenden die mitgelieferten Engines.</p>
+      <button type="button" id="discover" class="secondary">Systeminstallationen suchen</button>
+      <label>Audiveris Java<input name="audiverisJava" placeholder="Mitgelieferte Laufzeit"></label>
+      <label>Audiveris App-Ordner<input name="audiverisApp" placeholder="Mitgelieferter Ordner"></label>
+      <label>MuseScore<input name="musescore" placeholder="Mitgelieferte Engine"></label>
+      <label>pdftoppm<input name="pdftoppm" placeholder="Mitgelieferte Engine"></label>
+      <label>Ausgabeordner<input name="outputDir" placeholder="output"></label>
+      <div class="fields">
+        <label>PDF-DPI<input name="renderDpi" type="number" min="100" max="600" required></label>
+        <label>Zeitlimit je Schritt (s)<input name="timeoutSeconds" type="number" min="1" max="86400" required></label>
+        <label>Ziel-Linienabstand (px)<input name="targetInterline" type="number" min="12" max="40" required></label>
+      </div>
+      <label class="check"><input name="crop" type="checkbox"> Weiße Ränder zuschneiden</label>
+      <p id="settingsError" class="error" role="alert"></p>
+      <button class="primary" type="submit">Speichern</button>
+    </form>
+  </dialog>
+</body>
+</html>

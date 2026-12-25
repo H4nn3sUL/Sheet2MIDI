@@ -1,0 +1,139 @@
+const $ = id => document.getElementById(id);
+const invoke = window.__TAURI__.core.invoke;
+let jobs = [], selected = 0, previewId = 0, detailKey = '', config = {};
+function fillOptions(s) {
+  $('defaultBpm').value = s.defaultBpm ?? 120; $('overrideBpm').value = s.overrideBpm ?? '';
+  $('transpose').value = s.transpose ?? 0; $('pdfPages').value = s.pdfPages ?? '';
+  for (const c of document.querySelectorAll('.formatChoices input')) c.checked = (s.exports || []).includes(c.value);
+}
+async function saveOptions() {
+  const s = { ...config, defaultBpm: Number($('defaultBpm').value),
+    overrideBpm: $('overrideBpm').value ? Number($('overrideBpm').value) : null,
+    transpose: Number($('transpose').value), pdfPages: $('pdfPages').value,
+    exports: [...document.querySelectorAll('.formatChoices input:checked')].map(c => c.value) };
+  await invoke('save_settings', { settings: s }); config = s;
+}
+for (const input of document.querySelectorAll('.optionsPanel input')) {
+  input.addEventListener('change', () => { void saveOptions().then(() => notice()).catch(e => notice(String(e))); });
+}
+function el(tag, cls, text) {
+  const n = document.createElement(tag); if (cls) n.className = cls;
+  if (text !== undefined) n.textContent = text; return n;
+}
+function notice(s = '') { $('notice').textContent = s; }
+async function call(cmd, args) {
+  try { return await invoke(cmd, args || {}); } catch (e) { notice(String(e)); throw e; }
+}
+async function showPreview(id) {
+  previewId = id;
+  const p = $('preview'); p.replaceChildren(el('span', '', id ? 'Vorschau wird geladen …' : 'Original erscheint hier'));
+  if (!id) return;
+  try {
+    const src = await invoke('preview', { id });
+    if (previewId !== id) return;
+    const img = el('img'); img.src = src; img.alt = 'Original'; p.replaceChildren(img);
+  } catch { if (previewId === id) p.replaceChildren(el('span', '', 'Vorschau nicht verfügbar')); }
+}
+function render() {
+  $('count').textContent = jobs.length;
+  const queue = $('queue'); queue.replaceChildren();
+  if (!jobs.length) queue.append(el('p', 'empty', 'Noch keine Dateien hinzugefügt.'));
+  for (const j of jobs) {
+    const row = el('button', 'job' + (j.id === selected ? ' selected' : ''));
+    row.setAttribute('aria-pressed', String(j.id === selected));
+    row.append(el('span', 'jobName', j.name), el('span', 'state ' + j.status, j.status));
+    row.onclick = () => { selected = j.id; render(); }; queue.append(row);
+  }
+  const j = jobs.find(x => x.id === selected);
+  $('diagnose').disabled = !j?.logPath;
+  if (previewId !== selected) void showPreview(selected);
+  const key = JSON.stringify([selected, j?.status, j?.output, j?.error]);
+  if (key !== detailKey) {
+    detailKey = key; const d = $('details'); d.replaceChildren();
+    if (!j) d.append(el('p', 'empty', 'Wähle einen Eintrag aus der Warteschlange.'));
+    else {
+      d.append(el('h3', '', j.name), el('p', '', j.error || (j.output ? j.output + ' · ' + j.method : 'Status · ' + j.status)));
+      if (j.output) {
+        const a = el('div', 'detailActions'), save = el('button', 'primary', 'MIDI speichern'), reveal = el('button', 'secondary', 'Im Ordner zeigen');
+        save.onclick = () => { void call('save_midi', { id: j.id }).catch(() => {}); };
+        reveal.onclick = () => { void call('reveal', { id: j.id }).catch(() => {}); };
+        a.append(save, reveal); d.append(a);
+      }
+    }
+  }
+}
+async function refresh() {
+  try {
+    jobs = await invoke('jobs');
+    if (!selected && jobs.length) selected = jobs[0].id;
+    render();
+    if (!$('log').hidden && selected) {
+      const log = await invoke('log_text', { id: selected });
+      if ($('log').textContent !== log) { $('log').textContent = log; $('log').scrollTop = $('log').scrollHeight; }
+    }
+  } catch (e) { notice(String(e)); }
+}
+async function add(paths) {
+  if (!paths.length) return;
+  notice();
+  try { await saveOptions(); await call('queue_files', { paths }); await refresh(); } catch (e) { notice(String(e)); }
+}
+$('choose').onclick = e => { e.stopPropagation(); void call('choose_files').then(add).catch(() => {}); };
+$('drop').onclick = () => { void call('choose_files').then(add).catch(() => {}); };
+$('drop').onkeydown = e => { if (e.target === $('drop') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); $('choose').click(); } };
+function fill(s) { for (const f of $('settingsForm').elements) if (f.name) f.value = s[f.name] ?? ''; }
+$('settingsOpen').onclick = async () => {
+  try { config = await call('get_settings'); fill(config); $('settingsForm').elements.crop.checked = config.crop; $('settingsError').textContent = ''; $('settings').showModal(); } catch {}
+};
+$('settingsClose').onclick = () => $('settings').close();
+$('discover').onclick = async () => {
+  try {
+    const found = await call('discover_system');
+    for (const k of ['audiverisJava','audiverisApp','musescore']) if (found[k]) $('settingsForm').elements[k].value = found[k];
+    $('settingsError').textContent = '';
+  } catch {}
+};
+$('settingsForm').onsubmit = async e => {
+  e.preventDefault();
+  const s = { ...config, ...Object.fromEntries(new FormData(e.target)) };
+  s.renderDpi = Number(s.renderDpi); s.timeoutSeconds = Number(s.timeoutSeconds);
+  s.targetInterline = Number(s.targetInterline); s.crop = $('settingsForm').elements.crop.checked;
+  try { await invoke('save_settings', { settings: s }); config = s; fillOptions(s); $('settings').close(); }
+  catch (error) { $('settingsError').textContent = String(error); }
+};
+$('logToggle').onclick = () => {
+  $('log').hidden = !$('log').hidden; $('logToggle').textContent = $('log').hidden ? 'Aufklappen' : 'Zuklappen'; void refresh();
+};
+$('diagnose').onclick = async () => {
+  try {
+    const list = await call('diagnostics', { id: selected });
+    const select = $('diagSelect'); select.replaceChildren();
+    $('diagPreview').hidden = true;
+    if (!list.length) { notice('Keine Diagnosebilder vorhanden.'); select.hidden = true; return; }
+    list.forEach((name, i) => { const o = el('option', '', name); o.value = i; select.append(o); });
+    select.hidden = false; select.onchange = () => void showDiagnostic(); await showDiagnostic();
+  } catch (e) { notice(String(e)); }
+};
+async function showDiagnostic() {
+  const id = selected, index = Number($('diagSelect').value);
+  try {
+    const src = await call('diagnostic_image', { id, index });
+    if (selected !== id) return;
+    const img = el('img'); img.src = src; img.alt = 'OMR-Diagnose';
+    $('diagPreview').replaceChildren(img); $('diagPreview').hidden = false;
+  } catch (e) { notice(String(e)); }
+}
+try {
+  config = await invoke('get_settings'); fillOptions(config);
+  const webview = window.__TAURI__.webview.getCurrentWebview();
+  await webview.onDragDropEvent(e => {
+    const p = e.payload;
+    $('drop').classList.toggle('drag', p.type === 'enter' || p.type === 'over');
+    if (p.type === 'drop') void add(p.paths);
+  });
+  const engines = $('engines'); engines.replaceChildren();
+  for (const label of ['Native Shell', 'Lokale Engines']) {
+    const badge = el('span', 'badge'); badge.append(el('i', 'dot'), document.createTextNode(label)); engines.append(badge);
+  }
+  await refresh(); setInterval(refresh, 1200);
+} catch (e) { notice(String(e)); }

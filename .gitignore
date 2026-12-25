@@ -1,0 +1,13 @@
+.runs/
+output/
+node_modules/
+config.local.json
+*.log
+src-tauri/target/
+bundle-assets/
+dist/
+build/testdata/
+build/*.exe
+src-tauri/gen/
+webview-data/
+runs/

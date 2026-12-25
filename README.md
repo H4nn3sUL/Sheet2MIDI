@@ -1,0 +1,77 @@
+<p align="center">
+  <img src="docs/studio.svg" alt="Sheet2MIDI – from score to MIDI" width="100%">
+</p>
+
+<p align="center">
+  <a href="https://github.com/H4nn3sUL/Sheet2MIDI/releases">Releases</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#development">Development</a> ·
+  <a href="THIRD_PARTY.md">Third-party notices</a>
+</p>
+
+Sheet2MIDI is a local Windows desktop studio for converting sheet music images and PDFs into MIDI. Built with Tauri 2 and Rust, it uses Audiveris for optical music recognition and MuseScore as a fallback for complex notation.
+
+## Features
+
+* Drag and drop PNG, JPEG, TIFF and PDF files into a sequential queue.
+* Automatic image scaling, staff spacing estimation and OMR retries.
+* Set a default tempo or override BPM, transpose by semitones and select PDF pages.
+* Export MIDI and optionally MusicXML, MXL, WAV, MP3 or OGG.
+* Inspect scaled inputs, available Audiveris binary images and process logs.
+* Keep conversion data on your computer. Engine paths can be overridden in settings.
+
+<p align="center"><img src="docs/workflow.svg" alt="Illustration of conversion options and output formats" width="90%"></p>
+<p align="center"><sub>Illustration of the export workspace.</sub></p>
+
+## Quick start
+
+1. Open [Releases](https://github.com/H4nn3sUL/Sheet2MIDI/releases).
+2. Download the Windows portable package when available and extract it to a writable folder.
+3. Start `Sheet2MIDI.exe`, select your export options and add a score.
+4. Find results in `output/` and diagnostics in `runs/`.
+
+The portable build includes the required runtimes. Source builds require the engine assets described below.
+
+## How it works
+
+The app renders PDF pages, estimates staff spacing and prepares images for Audiveris. It combines recognized MusicXML pages, applies tempo and transposition settings, then exports MIDI in Rust. Unsupported notation is routed to MuseScore. Additional audio and compressed MusicXML exports use MuseScore.
+
+OMR accuracy depends on scan quality. Check results for missed notes, tempo markings and cross-page ties. Page merging matches parts by name and order. The fixed WebView2 runtime in portable builds requires periodic updates.
+
+## Development
+
+Requirements include Windows x64, Rust with the MSVC toolchain, Node.js for fixture generation, and the engine assets. Install Audiveris and MuseScore locally and make `pdftoppm` available before preparing assets.
+
+```powershell
+cd sheet2midi
+powershell -NoProfile -ExecutionPolicy Bypass -File build/prepare-assets.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File build/package.ps1
+```
+
+The repository root is the `sheet2midi` directory. Run the commands from that directory if you cloned this repository directly.
+
+The package script runs Rust tests, builds the release and creates `dist/Sheet2MIDI-portable-win64.zip`. Run the integration smoke test with
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File build/smoke.ps1
+```
+
+The smoke test checks low-resolution PNG and multi-page PDF conversion with a BPM override and transposition. It requires the portable directory produced by the package build.
+
+## Repository layout
+
+| Path | Purpose |
+| --- | --- |
+| `src-tauri/` | Rust pipeline, MIDI exporter and native shell |
+| `desktop-ui/` | Embedded desktop interface |
+| `build/` | Asset preparation, packaging and smoke tests |
+| `test/` | Synthetic test fixture generators |
+| `docs/` | Project illustrations |
+
+Generated builds, engine copies, local settings and user scores are excluded from Git. Third-party components retain their own licenses. See [THIRD_PARTY.md](THIRD_PARTY.md) before distributing a bundle.
+
+## Lizenzen & Quellcode-Herkunft
+
+Der Wrapper verwendet unveränderte externe Werkzeuge. [Audiveris 5.11.0](https://github.com/Audiveris/audiveris/releases/tag/5.11.0) steht unter AGPLv3, [MuseScore 4.7.8](https://github.com/musescore/MuseScore/releases/tag/v4.7.8) unter GPLv3. Hinzu kommen [OpenJDK/Zulu](https://github.com/openjdk/jdk25u), [Poppler](https://gitlab.freedesktop.org/poppler/poppler) und Microsofts proprietäre [WebView2-Laufzeit](https://developer.microsoft.com/en-us/microsoft-edge/webview2/).
+
+Die [Hinweise und Lizenztexte](THIRD_PARTY_NOTICES/README.md) enthalten Versionen und Quellen. [LICENSE](LICENSE) gilt für den eigenen Wrapper-Code.
