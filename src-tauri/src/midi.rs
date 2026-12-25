@@ -8,7 +8,7 @@ fn value<'a, 'i>(n: Node<'a, 'i>, tag: &str) -> Option<&'a str> {
     child(n, tag).and_then(|c| c.text()).map(str::trim)
 }
 fn number(n: Node, tag: &str) -> Result<u32> {
-    value(n, tag).ok_or_else(|| format!("{tag} fehlt"))?.parse().map_err(|_| format!("Ungültiges {tag}"))
+    value(n, tag).ok_or_else(|| format!("Missing {tag}"))?.parse().map_err(|_| format!("Invalid {tag}"))
 }
 fn varlen(mut n: u32, out: &mut Vec<u8>) {
     let mut b = [0u8; 5]; let mut i = 4;
@@ -28,26 +28,26 @@ fn track(mut events: Vec<Event>, end: u32) -> Vec<u8> {
 fn ticks(n: u32, divisions: u32) -> Result<u32> {
     if divisions == 0 { return Err("Divisions ist null".into()); }
     u32::try_from((n as u64 * PPQ as u64 + divisions as u64 / 2) / divisions as u64)
-        .map_err(|_| "Dauer zu groß".into())
+        .map_err(|_| "Duration is too large".into())
 }
 pub fn convert(xml: &str) -> Result<Vec<u8>> {
     let doc = Document::parse_with_options(xml, ParsingOptions { allow_dtd: true, ..Default::default() })
         .map_err(|e| e.to_string())?;
     let root = doc.root_element();
-    if !root.has_tag_name("score-partwise") { return Err("Kein partweises MusicXML".into()); }
+    if !root.has_tag_name("score-partwise") { return Err("Expected partwise MusicXML".into()); }
     let unsupported = ["repeat","ending","tie","tied","grace","unpitched","ornaments","technical",
         "transpose","articulations","fermata","arpeggiate","segno","coda","octave-shift","time-modification",
         "cue","slur","glissando","slide","play","swing"];
     if root.descendants().any(|n| n.is_element() && unsupported.iter().any(|t| n.has_tag_name(*t))) {
-        return Err("Komplexe Notation benötigt MuseScore".into());
+        return Err("Complex notation requires MuseScore".into());
     }
     if root.descendants().any(|n| (n.has_tag_name("note") && n.attribute("dynamics").is_some()) ||
         (n.has_tag_name("sound") && n.attributes().any(|a| a.name() != "tempo"))) {
-        return Err("Wiedergabeanweisungen benötigen MuseScore".into());
+        return Err("Playback instructions require MuseScore".into());
     }
-    let list = child(root, "part-list").ok_or("Part-Liste fehlt")?;
+    let list = child(root, "part-list").ok_or("Missing part list")?;
     let parts: Vec<_> = root.children().filter(|n| n.has_tag_name("part")).collect();
-    if parts.is_empty() || parts.len() > 15 { return Err("Nicht unterstützte Stimmenzahl".into()); }
+    if parts.is_empty() || parts.len() > 15 { return Err("Unsupported number of parts".into()); }
     let mut all: Vec<Vec<Vec<Event>>> = Vec::new();
     let mut lengths: Vec<u32> = Vec::new();
     let mut tempos: Vec<Vec<Event>> = Vec::new();
@@ -69,39 +69,39 @@ pub fn convert(xml: &str) -> Result<Vec<u8>> {
                 match item.tag_name().name() {
                     "attributes" => if child(item, "divisions").is_some() { divisions = number(item, "divisions")?; },
                     "backup" => cursor = cursor.checked_sub(ticks(number(item, "duration")?, divisions)?)
-                        .ok_or("Ungültiges Backup")?,
-                    "forward" => { cursor = cursor.checked_add(ticks(number(item, "duration")?, divisions)?).ok_or("Dauer zu groß")?; max = max.max(cursor); },
+                        .ok_or("Invalid backup")?,
+                    "forward" => { cursor = cursor.checked_add(ticks(number(item, "duration")?, divisions)?).ok_or("Duration is too large")?; max = max.max(cursor); },
                     "direction" => {
-                        if item.descendants().any(|n| n.has_tag_name("dynamics")) { return Err("Dynamik benötigt MuseScore".into()); }
-                        if child(item, "offset").is_some() { return Err("Tempo-Offset benötigt MuseScore".into()); }
+                        if item.descendants().any(|n| n.has_tag_name("dynamics")) { return Err("Dynamics require MuseScore".into()); }
+                        if child(item, "offset").is_some() { return Err("Tempo offsets require MuseScore".into()); }
                         let sound = item.descendants().find(|n| n.has_tag_name("sound")).and_then(|n| n.attribute("tempo"));
                         let metro = item.descendants().find(|n| n.has_tag_name("metronome"));
                         let bpm = if let Some(s) = sound { Some(s) } else if let Some(m) = metro {
-                            if value(m, "beat-unit") != Some("quarter") { return Err("Tempoeinheit benötigt MuseScore".into()); }
+                            if value(m, "beat-unit") != Some("quarter") { return Err("Tempo units require MuseScore".into()); }
                             value(m, "per-minute")
                         } else { None };
                         if let Some(s) = bpm {
-                            let b: f64 = s.parse().map_err(|_| "Ungültiges Tempo")?;
-                            if !b.is_finite() || !(4.0..=1000.0).contains(&b) { return Err("Tempo außerhalb des Bereichs".into()); }
+                            let b: f64 = s.parse().map_err(|_| "Invalid tempo")?;
+                            if !b.is_finite() || !(4.0..=1000.0).contains(&b) { return Err("Tempo is out of range".into()); }
                             let v = (60_000_000.0 / b).round() as u32;
                             tempos[mi].push(Event { tick: cursor, order: 0, bytes: vec![0xff,0x51,3,(v>>16) as u8,(v>>8) as u8,v as u8] });
                         }
                     },
                     "note" => {
                         let duration = ticks(number(item, "duration")?, divisions)?;
-                        if duration == 0 { return Err("Notendauer ist null".into()); }
+                        if duration == 0 { return Err("Note duration is zero".into()); }
                         let chord = child(item, "chord").is_some();
                         let start = if chord { previous } else { cursor };
-                        if !chord { previous = cursor; cursor = cursor.checked_add(duration).ok_or("Dauer zu groß")?; }
-                        max = max.max(start.checked_add(duration).ok_or("Dauer zu groß")?).max(cursor);
+                        if !chord { previous = cursor; cursor = cursor.checked_add(duration).ok_or("Duration is too large")?; }
+                        max = max.max(start.checked_add(duration).ok_or("Duration is too large")?).max(cursor);
                         if child(item, "rest").is_some() { continue; }
-                        let pitch = child(item, "pitch").ok_or("Tonhöhe fehlt")?;
+                        let pitch = child(item, "pitch").ok_or("Missing pitch")?;
                         let step = match value(pitch, "step") { Some("C")=>0,Some("D")=>2,Some("E")=>4,
-                            Some("F")=>5,Some("G")=>7,Some("A")=>9,Some("B")=>11,_=>return Err("Tonstufe ungültig".into()) };
-                        let octave: i32 = value(pitch, "octave").ok_or("Oktave fehlt")?.parse().map_err(|_| "Oktave ungültig")?;
-                        let alter: i32 = value(pitch, "alter").unwrap_or("0").parse().map_err(|_| "Mikroton benötigt MuseScore")?;
+                            Some("F")=>5,Some("G")=>7,Some("A")=>9,Some("B")=>11,_=>return Err("Invalid pitch step".into()) };
+                        let octave: i32 = value(pitch, "octave").ok_or("Missing octave")?.parse().map_err(|_| "Invalid octave")?;
+                        let alter: i32 = value(pitch, "alter").unwrap_or("0").parse().map_err(|_| "Microtones require MuseScore")?;
                         let key = (octave + 1) * 12 + step + alter;
-                        if !(0..=127).contains(&key) { return Err("Tonhöhe außerhalb MIDI".into()); }
+                        if !(0..=127).contains(&key) { return Err("Pitch is outside the MIDI range".into()); }
                         events.push(Event { tick: start, order: 2, bytes: vec![0x90 | channel, key as u8, 80] });
                         events.push(Event { tick: start + duration, order: 1, bytes: vec![0x80 | channel, key as u8, 0] });
                         note_count += 1;
@@ -113,7 +113,7 @@ pub fn convert(xml: &str) -> Result<Vec<u8>> {
         }
         all.push(measures);
     }
-    if note_count == 0 { return Err("Keine Noten".into()); }
+    if note_count == 0 { return Err("No notes".into()); }
     let mut offsets = vec![0u32]; let mut total = 0u32;
     for len in &lengths { total = total.checked_add(*len).ok_or("Partitur zu lang")?; offsets.push(total); }
     let mut tempo_events = vec![Event { tick: 0, order: 0, bytes: vec![0xff,0x51,3,7,0xa1,0x20] }];

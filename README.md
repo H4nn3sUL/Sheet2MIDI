@@ -43,12 +43,11 @@ OMR accuracy depends on scan quality. Check results for missed notes, tempo mark
 Requirements include Windows x64, Rust with the MSVC toolchain, Node.js for fixture generation, and the engine assets. Install Audiveris and MuseScore locally and make `pdftoppm` available before preparing assets.
 
 ```powershell
-cd sheet2midi
 powershell -NoProfile -ExecutionPolicy Bypass -File build/prepare-assets.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File build/package.ps1
 ```
 
-The repository root is the `sheet2midi` directory. Run the commands from that directory if you cloned this repository directly.
+Run these commands from the repository root.
 
 The package script runs Rust tests, builds the release and creates `dist/Sheet2MIDI-portable-win64.zip`. Run the integration smoke test with
 
@@ -70,8 +69,8 @@ The smoke test checks low-resolution PNG and multi-page PDF conversion with a BP
 
 Generated builds, engine copies, local settings and user scores are excluded from Git. Third-party components retain their own licenses. See [THIRD_PARTY.md](THIRD_PARTY.md) before distributing a bundle.
 
-## Lizenzen & Quellcode-Herkunft
+## Licenses & source provenance
 
-Der Wrapper verwendet unveränderte externe Werkzeuge. [Audiveris 5.11.0](https://github.com/Audiveris/audiveris/releases/tag/5.11.0) steht unter AGPLv3, [MuseScore 4.7.8](https://github.com/musescore/MuseScore/releases/tag/v4.7.8) unter GPLv3. Hinzu kommen [OpenJDK/Zulu](https://github.com/openjdk/jdk25u), [Poppler](https://gitlab.freedesktop.org/poppler/poppler) und Microsofts proprietäre [WebView2-Laufzeit](https://developer.microsoft.com/en-us/microsoft-edge/webview2/).
+The wrapper invokes unmodified external tools. [Audiveris 5.11.0](https://github.com/Audiveris/audiveris/releases/tag/5.11.0) is licensed under AGPLv3 and [MuseScore 4.7.8](https://github.com/musescore/MuseScore/releases/tag/v4.7.8) under GPLv3. The bundle also includes [OpenJDK/Zulu](https://github.com/openjdk/jdk25u), [Poppler](https://gitlab.freedesktop.org/poppler/poppler) and Microsoft’s proprietary [WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/).
 
-Die [Hinweise und Lizenztexte](THIRD_PARTY_NOTICES/README.md) enthalten Versionen und Quellen. [LICENSE](LICENSE) gilt für den eigenen Wrapper-Code.
+The [notices and license texts](THIRD_PARTY_NOTICES/README.md) list component versions and sources. See [Source access and redistribution](THIRD_PARTY_NOTICES/SOURCE_ACCESS.md) for source links, distribution requirements and outstanding provenance checks. [LICENSE](LICENSE) applies to the original wrapper code.

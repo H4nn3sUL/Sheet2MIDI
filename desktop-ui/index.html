@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,26 +10,26 @@
 <body>
   <header class="top">
     <div class="brand"><div class="mark" aria-hidden="true">♫</div><div><strong>Sheet2MIDI</strong><small>LOCAL STUDIO</small></div></div>
-    <div class="top-actions"><span class="local"><i></i> Lokal</span><button id="settingsOpen" class="secondary">Einstellungen</button></div>
+    <div class="top-actions"><span class="local"><i></i> Local</span><button id="settingsOpen" class="secondary">Settings</button></div>
   </header>
   <main>
     <section class="intro">
-      <div class="eyebrow">NOTEN-REKONSTRUKTION</div>
-      <h1>Von Noten zu MIDI</h1>
-      <p>Notenbilder und PDFs lokal erkennen und als MIDI exportieren.</p>
+      <div class="eyebrow">SHEET MUSIC RECOGNITION</div>
+      <h1>From sheet music to MIDI</h1>
+      <p>Recognize sheet music images and PDFs locally and export them as MIDI.</p>
     </section>
     <div id="engines" class="engines" aria-live="polite"></div>
     <section class="panel optionsPanel">
-      <div class="panelHead"><div><div class="eyebrow">KONVERTIERUNG</div><h2>Exportoptionen</h2></div></div>
+      <div class="panelHead"><div><div class="eyebrow">CONVERSION</div><h2>Export options</h2></div></div>
       <div class="optionsBody">
         <div class="fields">
-          <label>Standard-BPM<input id="defaultBpm" type="number" min="20" max="300" value="120"></label>
-          <label>BPM-Override (leer = erkannt)<input id="overrideBpm" type="number" min="20" max="300" placeholder="Automatisch"></label>
-          <label>Transposition (Halbtöne)<input id="transpose" type="number" min="-24" max="24" value="0"></label>
-          <label>PDF-Seiten<input id="pdfPages" placeholder="Alle, z. B. 1-3,5"></label>
+          <label>Default BPM<input id="defaultBpm" type="number" min="20" max="300" value="120"></label>
+          <label>BPM override (blank = detected)<input id="overrideBpm" type="number" min="20" max="300" placeholder="Automatic"></label>
+          <label>Transpose (semitones)<input id="transpose" type="number" min="-24" max="24" value="0"></label>
+          <label>PDF pages<input id="pdfPages" placeholder="All, e.g. 1-3,5"></label>
         </div>
         <div class="formatChoices">
-          <span>MIDI inklusive</span>
+          <span>MIDI included</span>
           <label><input type="checkbox" value="musicxml"> MusicXML</label>
           <label><input type="checkbox" value="mxl"> MXL</label>
           <label><input type="checkbox" value="wav"> WAV</label>
@@ -40,49 +40,50 @@
     </section>
     <div class="workspace">
       <div class="maincol">
-        <section id="drop" class="drop" tabindex="0" role="button" aria-label="Dateien auswählen oder hier ablegen">
+        <section id="drop" class="drop" tabindex="0" role="button" aria-label="Select files or drop them here">
           <div class="uploadIcon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m-5 5 5-5 5 5M4 16v4h16v-4"/></svg></div>
-          <h2>Dateien hier ablegen</h2>
-          <p>PNG, JPG, TIFF oder PDF · bis 100 MB je Datei</p>
-          <button id="choose" class="primary">Dateien auswählen</button>
+          <h2>Drop files here</h2>
+          <p>PNG, JPG, TIFF or PDF · up to 100 MB per file</p>
+          <button id="choose" class="primary">Select files</button>
         </section>
         <section class="panel queuePanel">
-          <div class="panelHead"><div><div class="eyebrow">VERARBEITUNG</div><h2>Warteschlange <span id="count" class="count">0</span></h2></div></div>
-          <div id="queue" class="queue"><p class="empty">Noch keine Dateien hinzugefügt.</p></div>
+          <div class="panelHead"><div><div class="eyebrow">PROCESSING</div><h2>Queue <span id="count" class="count">0</span></h2></div></div>
+          <div id="queue" class="queue"><p class="empty">No files added yet.</p></div>
         </section>
       </div>
       <aside class="panel inspector">
-        <div class="panelHead"><div><div class="eyebrow">DETAILS</div><h2>Vorschau</h2></div></div>
-        <div id="preview" class="preview"><span>Original erscheint hier</span></div>
-        <div id="details" class="details"><p class="empty">Wähle einen Eintrag aus der Warteschlange.</p></div>
+        <div class="panelHead"><div><div class="eyebrow">DETAILS</div><h2>Preview</h2></div></div>
+        <div id="preview" class="preview"><span>Original will appear here</span></div>
+        <div id="details" class="details"><p class="empty">Select an item from the queue.</p></div>
         <div class="diagnostic">
-          <button id="diagnose" class="secondary" disabled>OMR-Diagnose</button>
-          <select id="diagSelect" hidden aria-label="Diagnosebild"></select>
+          <button id="diagnose" class="secondary" disabled>OMR diagnostics</button>
+          <select id="diagSelect" hidden aria-label="Diagnostic image"></select>
           <div id="diagPreview" class="preview" hidden></div>
         </div>
       </aside>
     </div>
-    <section class="panel logPanel"><div class="panelHead"><div><div class="eyebrow">DIAGNOSE</div><h2>Protokoll</h2></div><button id="logToggle" class="secondary">Aufklappen</button></div><pre id="log" hidden></pre></section>
+    <section class="panel logPanel"><div class="panelHead"><div><div class="eyebrow">DIAGNOSTICS</div><h2>Log</h2></div><button id="logToggle" class="secondary">Expand</button></div><pre id="log" hidden></pre></section>
     <p id="notice" role="status" class="notice"></p>
   </main>
   <dialog id="settings">
     <form id="settingsForm">
-      <div class="panelHead"><div><div class="eyebrow">LOKAL</div><h2>Einstellungen</h2></div><button type="button" id="settingsClose" class="secondary">Schließen</button></div>
-      <p class="hint">Leere Pfade verwenden die mitgelieferten Engines.</p>
-      <button type="button" id="discover" class="secondary">Systeminstallationen suchen</button>
-      <label>Audiveris Java<input name="audiverisJava" placeholder="Mitgelieferte Laufzeit"></label>
-      <label>Audiveris App-Ordner<input name="audiverisApp" placeholder="Mitgelieferter Ordner"></label>
-      <label>MuseScore<input name="musescore" placeholder="Mitgelieferte Engine"></label>
-      <label>pdftoppm<input name="pdftoppm" placeholder="Mitgelieferte Engine"></label>
-      <label>Ausgabeordner<input name="outputDir" placeholder="output"></label>
+      <div class="panelHead"><div><div class="eyebrow">LOCAL</div><h2>Settings</h2></div><button type="button" id="settingsClose" class="secondary">Close</button></div>
+      <p class="hint">Leave paths blank to use the bundled engines.</p>
+      <p class="hint">The bundled Microsoft Edge WebView2 Runtime includes Microsoft Defender SmartScreen. When enabled, it collects and sends end-user information to Microsoft as described in the Microsoft Privacy Statement and Edge Privacy Whitepaper. See the licenses folder for details.</p>
+      <button type="button" id="discover" class="secondary">Find system installations</button>
+      <label>Audiveris Java<input name="audiverisJava" placeholder="Bundled runtime"></label>
+      <label>Audiveris app folder<input name="audiverisApp" placeholder="Bundled folder"></label>
+      <label>MuseScore<input name="musescore" placeholder="Bundled engine"></label>
+      <label>pdftoppm<input name="pdftoppm" placeholder="Bundled engine"></label>
+      <label>Output folder<input name="outputDir" placeholder="output"></label>
       <div class="fields">
         <label>PDF-DPI<input name="renderDpi" type="number" min="100" max="600" required></label>
-        <label>Zeitlimit je Schritt (s)<input name="timeoutSeconds" type="number" min="1" max="86400" required></label>
-        <label>Ziel-Linienabstand (px)<input name="targetInterline" type="number" min="12" max="40" required></label>
+        <label>Timeout per step (s)<input name="timeoutSeconds" type="number" min="1" max="86400" required></label>
+        <label>Target staff spacing (px)<input name="targetInterline" type="number" min="12" max="40" required></label>
       </div>
-      <label class="check"><input name="crop" type="checkbox"> Weiße Ränder zuschneiden</label>
+      <label class="check"><input name="crop" type="checkbox"> Crop white margins</label>
       <p id="settingsError" class="error" role="alert"></p>
-      <button class="primary" type="submit">Speichern</button>
+      <button class="primary" type="submit">Save</button>
     </form>
   </dialog>
 </body>

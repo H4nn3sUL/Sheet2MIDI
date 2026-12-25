@@ -27,11 +27,11 @@ pub fn prepare(xml: &str, default_bpm: u32, override_bpm: Option<u32>, semitones
         }
         if semitones != 0 && n.has_tag_name("pitch") {
             let step = match text_value(n, "step") { Some("C")=>0,Some("D")=>2,Some("E")=>4,Some("F")=>5,
-                Some("G")=>7,Some("A")=>9,Some("B")=>11,_=>return Err("Tonstufe fehlt".into()) };
-            let alter = text_value(n, "alter").unwrap_or("0").parse::<i32>().map_err(|_| "Mikroton kann nicht transponiert werden")?;
-            let octave = text_value(n, "octave").ok_or("Oktave fehlt")?.parse::<i32>().map_err(|_| "Oktave ungültig")?;
+                Some("G")=>7,Some("A")=>9,Some("B")=>11,_=>return Err("Missing pitch step".into()) };
+            let alter = text_value(n, "alter").unwrap_or("0").parse::<i32>().map_err(|_| "Microtones cannot be transposed")?;
+            let octave = text_value(n, "octave").ok_or("Missing octave")?.parse::<i32>().map_err(|_| "Invalid octave")?;
             let key = (octave + 1) * 12 + step + alter + semitones;
-            if !(0..=127).contains(&key) { return Err("Transposition außerhalb MIDI-Bereich".into()); }
+            if !(0..=127).contains(&key) { return Err("Transposition is outside the MIDI range".into()); }
             let names = ["C","C","D","D","E","F","F","G","G","A","A","B"];
             let sharp = [false,true,false,true,false,false,true,false,true,false,true,false];
             let pc = (key % 12) as usize;
@@ -48,9 +48,9 @@ pub fn prepare(xml: &str, default_bpm: u32, override_bpm: Option<u32>, semitones
         }
     }
     if !has_tempo {
-        let measure = doc.descendants().find(|n| n.has_tag_name("measure")).ok_or("Takt fehlt")?;
+        let measure = doc.descendants().find(|n| n.has_tag_name("measure")).ok_or("Missing measure")?;
         let start = measure.range().start;
-        let end = start + xml[start..].find('>').ok_or("Takt ungültig")? + 1;
+        let end = start + xml[start..].find('>').ok_or("Invalid measure")? + 1;
         let bpm = override_bpm.unwrap_or(default_bpm);
         edits.push((end..end, format!("<direction placement=\"above\"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>{bpm}</per-minute></metronome></direction-type><sound tempo=\"{bpm}\"/></direction>")));
     }

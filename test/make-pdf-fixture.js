@@ -2,7 +2,7 @@
 // The JPEG must be the 1200 × 420 RGB image made from make-fixture.ps1.
 import fs from 'node:fs/promises';
 const [jpegPath, pdfPath] = process.argv.slice(2);
-if (!jpegPath || !pdfPath) throw new Error('JPEG- und PDF-Pfad angeben.');
+if (!jpegPath || !pdfPath) throw new Error('Provide JPEG and PDF paths.');
 const jpeg = await fs.readFile(jpegPath);
 const chunks = [], offsets = [0];
 let length = 0;

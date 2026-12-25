@@ -26,18 +26,18 @@ async function call(cmd, args) {
 }
 async function showPreview(id) {
   previewId = id;
-  const p = $('preview'); p.replaceChildren(el('span', '', id ? 'Vorschau wird geladen …' : 'Original erscheint hier'));
+  const p = $('preview'); p.replaceChildren(el('span', '', id ? 'Loading preview …' : 'Original will appear here'));
   if (!id) return;
   try {
     const src = await invoke('preview', { id });
     if (previewId !== id) return;
     const img = el('img'); img.src = src; img.alt = 'Original'; p.replaceChildren(img);
-  } catch { if (previewId === id) p.replaceChildren(el('span', '', 'Vorschau nicht verfügbar')); }
+  } catch { if (previewId === id) p.replaceChildren(el('span', '', 'Preview unavailable')); }
 }
 function render() {
   $('count').textContent = jobs.length;
   const queue = $('queue'); queue.replaceChildren();
-  if (!jobs.length) queue.append(el('p', 'empty', 'Noch keine Dateien hinzugefügt.'));
+  if (!jobs.length) queue.append(el('p', 'empty', 'No files added yet.'));
   for (const j of jobs) {
     const row = el('button', 'job' + (j.id === selected ? ' selected' : ''));
     row.setAttribute('aria-pressed', String(j.id === selected));
@@ -50,11 +50,11 @@ function render() {
   const key = JSON.stringify([selected, j?.status, j?.output, j?.error]);
   if (key !== detailKey) {
     detailKey = key; const d = $('details'); d.replaceChildren();
-    if (!j) d.append(el('p', 'empty', 'Wähle einen Eintrag aus der Warteschlange.'));
+    if (!j) d.append(el('p', 'empty', 'Select an item from the queue.'));
     else {
       d.append(el('h3', '', j.name), el('p', '', j.error || (j.output ? j.output + ' · ' + j.method : 'Status · ' + j.status)));
       if (j.output) {
-        const a = el('div', 'detailActions'), save = el('button', 'primary', 'MIDI speichern'), reveal = el('button', 'secondary', 'Im Ordner zeigen');
+        const a = el('div', 'detailActions'), save = el('button', 'primary', 'Save MIDI'), reveal = el('button', 'secondary', 'Show in folder');
         save.onclick = () => { void call('save_midi', { id: j.id }).catch(() => {}); };
         reveal.onclick = () => { void call('reveal', { id: j.id }).catch(() => {}); };
         a.append(save, reveal); d.append(a);
@@ -102,14 +102,14 @@ $('settingsForm').onsubmit = async e => {
   catch (error) { $('settingsError').textContent = String(error); }
 };
 $('logToggle').onclick = () => {
-  $('log').hidden = !$('log').hidden; $('logToggle').textContent = $('log').hidden ? 'Aufklappen' : 'Zuklappen'; void refresh();
+  $('log').hidden = !$('log').hidden; $('logToggle').textContent = $('log').hidden ? 'Expand' : 'Collapse'; void refresh();
 };
 $('diagnose').onclick = async () => {
   try {
     const list = await call('diagnostics', { id: selected });
     const select = $('diagSelect'); select.replaceChildren();
     $('diagPreview').hidden = true;
-    if (!list.length) { notice('Keine Diagnosebilder vorhanden.'); select.hidden = true; return; }
+    if (!list.length) { notice('No diagnostic images available.'); select.hidden = true; return; }
     list.forEach((name, i) => { const o = el('option', '', name); o.value = i; select.append(o); });
     select.hidden = false; select.onchange = () => void showDiagnostic(); await showDiagnostic();
   } catch (e) { notice(String(e)); }
@@ -119,7 +119,7 @@ async function showDiagnostic() {
   try {
     const src = await call('diagnostic_image', { id, index });
     if (selected !== id) return;
-    const img = el('img'); img.src = src; img.alt = 'OMR-Diagnose';
+    const img = el('img'); img.src = src; img.alt = 'OMR diagnostics';
     $('diagPreview').replaceChildren(img); $('diagPreview').hidden = false;
   } catch (e) { notice(String(e)); }
 }
@@ -132,7 +132,7 @@ try {
     if (p.type === 'drop') void add(p.paths);
   });
   const engines = $('engines'); engines.replaceChildren();
-  for (const label of ['Native Shell', 'Lokale Engines']) {
+  for (const label of ['Native Shell', 'Local engines']) {
     const badge = el('span', 'badge'); badge.append(el('i', 'dot'), document.createTextNode(label)); engines.append(badge);
   }
   await refresh(); setInterval(refresh, 1200);

@@ -71,7 +71,7 @@ fn jobs(state: tauri::State<'_, Shared>) -> Vec<Job> { state.0.lock().unwrap().j
 #[tauri::command]
 async fn choose_files() -> Vec<String> {
     tauri::async_runtime::spawn_blocking(|| {
-        rfd::FileDialog::new().add_filter("Noten", &["png","jpg","jpeg","tif","tiff","pdf"])
+        rfd::FileDialog::new().add_filter("Sheet music", &["png","jpg","jpeg","tif","tiff","pdf"])
             .pick_files().unwrap_or_default().into_iter().map(|p| p.display().to_string()).collect()
     }).await.unwrap_or_default()
 }
@@ -82,7 +82,7 @@ fn save_settings(settings: Settings, state: tauri::State<'_, Shared>) -> Result<
     if !(100..=600).contains(&settings.render_dpi) || !(1..=86400).contains(&settings.timeout_seconds)
         || !(20..=300).contains(&settings.default_bpm) || settings.override_bpm.is_some_and(|b| !(20..=300).contains(&b))
         || !(-24..=24).contains(&settings.transpose) || !(12..=40).contains(&settings.target_interline) {
-        return Err("Ungültige Grenzwerte".into());
+        return Err("Invalid limits".into());
     }
     pipeline::page_numbers(&settings.pdf_pages)?;
     fs::write(settings_path(), serde_json::to_string_pretty(&settings).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
@@ -125,7 +125,7 @@ fn diagnostics(id: u64, state: tauri::State<'_, Shared>) -> Vec<String> {
 async fn diagnostic_image(id: u64, index: usize, state: tauri::State<'_, Shared>) -> Result<String, String> {
     let log = job_path(&state, id, false)?;
     tauri::async_runtime::spawn_blocking(move || {
-        let file = diagnostic_files(Path::new(&log)).into_iter().nth(index).ok_or("Diagnosebild fehlt")?;
+        let file = diagnostic_files(Path::new(&log)).into_iter().nth(index).ok_or("Diagnostic image not found")?;
         let img = if let Some(entry) = file.entry {
             let mut zip = zip::ZipArchive::new(fs::File::open(file.path).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
             let mut bytes = Vec::new();
@@ -149,13 +149,13 @@ fn discover_system() -> Settings {
     if m.is_file() { s.musescore = m.display().to_string(); } s
 }
 fn job_path(state: &Shared, id: u64, output: bool) -> Result<String, String> {
-    let s = state.0.lock().unwrap(); let j = s.jobs.iter().find(|j| j.id == id).ok_or("Eintrag fehlt")?;
-    if output { j.output.clone() } else { j.log_path.clone() }.ok_or_else(|| "Datei noch nicht verfügbar".into())
+    let s = state.0.lock().unwrap(); let j = s.jobs.iter().find(|j| j.id == id).ok_or("Entry not found")?;
+    if output { j.output.clone() } else { j.log_path.clone() }.ok_or_else(|| "File not available yet".into())
 }
 #[tauri::command]
 fn log_text(id: u64, state: tauri::State<'_, Shared>) -> String {
-    let Ok(p) = job_path(&state, id, false) else { return "Kein Protokoll vorhanden.".into() };
-    let Ok(mut f) = fs::File::open(p) else { return "Protokoll noch nicht vorhanden.".into() };
+    let Ok(p) = job_path(&state, id, false) else { return "No log available.".into() };
+    let Ok(mut f) = fs::File::open(p) else { return "Log not available yet.".into() };
     let len = f.metadata().map(|m| m.len()).unwrap_or(0);
     let _ = f.seek(SeekFrom::Start(len.saturating_sub(18000)));
     let mut bytes = Vec::new(); let _ = f.read_to_end(&mut bytes); String::from_utf8_lossy(&bytes).into_owned()
@@ -163,7 +163,7 @@ fn log_text(id: u64, state: tauri::State<'_, Shared>) -> String {
 #[tauri::command]
 async fn preview(id: u64, state: tauri::State<'_, Shared>) -> Result<String, String> {
     let (path, settings) = {
-        let s = state.0.lock().unwrap(); let j = s.jobs.iter().find(|j| j.id == id).ok_or("Eintrag fehlt")?;
+        let s = state.0.lock().unwrap(); let j = s.jobs.iter().find(|j| j.id == id).ok_or("Entry not found")?;
         (j.path.clone(), s.settings.clone())
     };
     tauri::async_runtime::spawn_blocking(move || {

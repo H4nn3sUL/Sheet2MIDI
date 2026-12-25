@@ -34,7 +34,7 @@ pub fn interline(img: &RgbImage) -> Option<f32> {
 }
 pub fn prepare(input: &Path, output: &Path, target: f32, multiplier: f32, crop: bool) -> Result<(f32, Option<f32>)> {
     let reader = image::ImageReader::open(input).map_err(|e| e.to_string())?;
-    let img = reader.decode().map_err(|e| format!("Bild kann nicht gelesen werden: {e}"))?;
+    let img = reader.decode().map_err(|e| format!("Unable to read image: {e}"))?;
     let mut img = white(img);
     let spacing = interline(&img);
     if crop {
@@ -54,7 +54,7 @@ pub fn prepare(input: &Path, output: &Path, target: f32, multiplier: f32, crop: 
     let factor = (base*multiplier).min(cap).max(0.1);
     let nw = ((w as f32*factor).round() as u32).max(1); let nh = ((h as f32*factor).round() as u32).max(1);
     let resized = if nw != w || nh != h { image::imageops::resize(&img,nw,nh,FilterType::Lanczos3) } else { img };
-    resized.save(output).map_err(|e| format!("Bildspeicherung fehlgeschlagen: {e}"))?;
+    resized.save(output).map_err(|e| format!("Failed to save image: {e}"))?;
     Ok((factor, spacing))
 }
 pub fn low_resolution(log: &str) -> bool {

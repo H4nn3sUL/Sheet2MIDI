@@ -2,6 +2,9 @@
 
 The MIT license in the repository root applies only to the original Sheet2MIDI wrapper, interface and documentation. Third-party components retain their own licenses. The portable package invokes Audiveris and MuseScore as separate processes.
 
+See [Source access and redistribution](SOURCE_ACCESS.md) for versioned source
+links, the WebView2 notice and unresolved provenance checks.
+
 | Component | Bundled version | License | Original source / release |
 | --- | --- | --- | --- |
 | Audiveris | 5.11.0 | AGPL-3.0 | [Source](https://github.com/Audiveris/audiveris/tree/5.11.0) · [Release](https://github.com/Audiveris/audiveris/releases/tag/5.11.0) |

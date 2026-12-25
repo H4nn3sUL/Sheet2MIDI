@@ -1,24 +1,24 @@
 # Sheet2MIDI 0.2.0
 
-Portables Windows-Studio für die lokale Umwandlung von Notenbildern und PDFs in MIDI.
+A portable Windows studio for converting sheet music images and PDFs to MIDI locally.
 
-## Funktionen
+## Features
 
-* Native Tauri-2-Oberfläche mit Drag-and-drop und Warteschlange
-* Automatische Bildskalierung und Audiveris-Wiederholungsversuche
-* BPM-Override, Transposition und PDF-Seitenwahl
-* MIDI-Export in Rust mit MuseScore-Fallback
-* Optionale MusicXML-, MXL-, WAV-, MP3- und OGG-Ausgabe
-* OMR-Diagnose und Protokolle
+* Native Tauri 2 interface with drag-and-drop and a queue
+* Automatic image scaling and Audiveris retries
+* BPM override, transposition and PDF page selection
+* Rust MIDI export with a MuseScore fallback
+* Optional MusicXML, MXL, WAV, MP3 and OGG exports
+* OMR diagnostics and logs
 
-## Start
+## Getting started
 
-Das ZIP vollständig in einen beschreibbaren Ordner entpacken und `Sheet2MIDI.exe` starten. Die portable Ausgabe enthält die benötigten Laufzeiten.
+Extract the entire ZIP to a writable folder and run `Sheet2MIDI.exe`. The portable package includes the required runtimes.
 
-## Hinweise
+## Notes
 
-Die Erkennung hängt von der Scanqualität ab. Ergebnisse und Tempoangaben prüfen. Der eigene Wrapper steht unter MIT. Drittkomponenten behalten ihre jeweiligen Lizenzen. Versionen, Lizenztexte und Quellen stehen im Ordner `licenses/` und unter [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES/README.md).
+Recognition depends on scan quality. Check the results and tempo markings. The wrapper is MIT licensed. Third-party components retain their respective licenses. Versions, license texts and sources are listed in `licenses/` and [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES/README.md).
 
-## Prüfumfang
+## Test coverage
 
-Rust-Unit-Tests sowie lokale PNG-, PDF-, BPM- und MuseScore-Export-Smoke-Tests waren erfolgreich. Ein Test auf einem zweiten Windows-Rechner steht aus.
+Rust unit tests and local PNG, PDF, BPM and MuseScore export smoke tests passed. Testing on a second Windows machine remains outstanding.
