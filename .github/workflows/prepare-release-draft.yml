@@ -1,4 +1,4 @@
-name: Prepare multilingual release draft
+name: Prepare Sheet2MIDI 0.3.0 release draft
 
 on:
   workflow_dispatch:
