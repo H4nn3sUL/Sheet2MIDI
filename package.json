@@ -1,10 +1,10 @@
 {
   "name": "sheet2midi-build-tools",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "cargo test --manifest-path src-tauri/Cargo.toml --locked --features custom-protocol",
+    "test": "node --test test/i18n.test.js && cargo test --manifest-path src-tauri/Cargo.toml --locked --features custom-protocol",
     "build": "powershell -NoProfile -ExecutionPolicy Bypass -File build/package.ps1"
   }
 }

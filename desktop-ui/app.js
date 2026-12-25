@@ -1,3 +1,4 @@
+import { initLanguage, t } from './i18n.js';
 const $ = id => document.getElementById(id);
 const invoke = window.__TAURI__.core.invoke;
 let jobs = [], selected = 0, previewId = 0, detailKey = '', config = {};
@@ -20,28 +21,28 @@ function el(tag, cls, text) {
   const n = document.createElement(tag); if (cls) n.className = cls;
   if (text !== undefined) n.textContent = text; return n;
 }
-function notice(s = '') { $('notice').textContent = s; }
+function notice(s = '') { $('notice').textContent = t(s); }
 async function call(cmd, args) {
   try { return await invoke(cmd, args || {}); } catch (e) { notice(String(e)); throw e; }
 }
 async function showPreview(id) {
   previewId = id;
-  const p = $('preview'); p.replaceChildren(el('span', '', id ? 'Loading preview …' : 'Original will appear here'));
+  const p = $('preview'); p.replaceChildren(el('span', '', t(id ? 'Loading preview …' : 'Original will appear here')));
   if (!id) return;
   try {
     const src = await invoke('preview', { id });
     if (previewId !== id) return;
-    const img = el('img'); img.src = src; img.alt = 'Original'; p.replaceChildren(img);
-  } catch { if (previewId === id) p.replaceChildren(el('span', '', 'Preview unavailable')); }
+    const img = el('img'); img.src = src; img.alt = t('Original'); p.replaceChildren(img);
+  } catch { if (previewId === id) p.replaceChildren(el('span', '', t('Preview unavailable'))); }
 }
 function render() {
   $('count').textContent = jobs.length;
   const queue = $('queue'); queue.replaceChildren();
-  if (!jobs.length) queue.append(el('p', 'empty', 'No files added yet.'));
+  if (!jobs.length) queue.append(el('p', 'empty', t('No files added yet.')));
   for (const j of jobs) {
     const row = el('button', 'job' + (j.id === selected ? ' selected' : ''));
     row.setAttribute('aria-pressed', String(j.id === selected));
-    row.append(el('span', 'jobName', j.name), el('span', 'state ' + j.status, j.status));
+    row.append(el('span', 'jobName', j.name), el('span', 'state ' + j.status, t(j.status)));
     row.onclick = () => { selected = j.id; render(); }; queue.append(row);
   }
   const j = jobs.find(x => x.id === selected);
@@ -50,11 +51,11 @@ function render() {
   const key = JSON.stringify([selected, j?.status, j?.output, j?.error]);
   if (key !== detailKey) {
     detailKey = key; const d = $('details'); d.replaceChildren();
-    if (!j) d.append(el('p', 'empty', 'Select an item from the queue.'));
+    if (!j) d.append(el('p', 'empty', t('Select an item from the queue.')));
     else {
-      d.append(el('h3', '', j.name), el('p', '', j.error || (j.output ? j.output + ' · ' + j.method : 'Status · ' + j.status)));
+      d.append(el('h3', '', j.name), el('p', '', j.error ? t(j.error) : (j.output ? j.output + ' · ' + j.method : t('Status') + ' · ' + t(j.status))));
       if (j.output) {
-        const a = el('div', 'detailActions'), save = el('button', 'primary', 'Save MIDI'), reveal = el('button', 'secondary', 'Show in folder');
+        const a = el('div', 'detailActions'), save = el('button', 'primary', t('Save MIDI')), reveal = el('button', 'secondary', t('Show in folder'));
         save.onclick = () => { void call('save_midi', { id: j.id }).catch(() => {}); };
         reveal.onclick = () => { void call('reveal', { id: j.id }).catch(() => {}); };
         a.append(save, reveal); d.append(a);
@@ -99,10 +100,10 @@ $('settingsForm').onsubmit = async e => {
   s.renderDpi = Number(s.renderDpi); s.timeoutSeconds = Number(s.timeoutSeconds);
   s.targetInterline = Number(s.targetInterline); s.crop = $('settingsForm').elements.crop.checked;
   try { await invoke('save_settings', { settings: s }); config = s; fillOptions(s); $('settings').close(); }
-  catch (error) { $('settingsError').textContent = String(error); }
+  catch (error) { $('settingsError').textContent = t(String(error)); }
 };
 $('logToggle').onclick = () => {
-  $('log').hidden = !$('log').hidden; $('logToggle').textContent = $('log').hidden ? 'Expand' : 'Collapse'; void refresh();
+  $('log').hidden = !$('log').hidden; $('logToggle').textContent = t($('log').hidden ? 'Expand' : 'Collapse'); void refresh();
 };
 $('diagnose').onclick = async () => {
   try {
@@ -119,9 +120,21 @@ async function showDiagnostic() {
   try {
     const src = await call('diagnostic_image', { id, index });
     if (selected !== id) return;
-    const img = el('img'); img.src = src; img.alt = 'OMR diagnostics';
+    const img = el('img'); img.src = src; img.alt = t('OMR diagnostics');
     $('diagPreview').replaceChildren(img); $('diagPreview').hidden = false;
   } catch (e) { notice(String(e)); }
+}
+initLanguage(() => {
+  detailKey = ''; render();
+  if (selected) void showPreview(selected);
+  $('logToggle').textContent = t($('log').hidden ? 'Expand' : 'Collapse');
+  renderEngines();
+});
+function renderEngines() {
+  const engines = $('engines'); engines.replaceChildren();
+  for (const label of ['Native Shell', 'Local engines']) {
+    const badge = el('span', 'badge'); badge.append(el('i', 'dot'), document.createTextNode(t(label))); engines.append(badge);
+  }
 }
 try {
   config = await invoke('get_settings'); fillOptions(config);
@@ -131,9 +144,6 @@ try {
     $('drop').classList.toggle('drag', p.type === 'enter' || p.type === 'over');
     if (p.type === 'drop') void add(p.paths);
   });
-  const engines = $('engines'); engines.replaceChildren();
-  for (const label of ['Native Shell', 'Local engines']) {
-    const badge = el('span', 'badge'); badge.append(el('i', 'dot'), document.createTextNode(label)); engines.append(badge);
-  }
+  renderEngines();
   await refresh(); setInterval(refresh, 1200);
 } catch (e) { notice(String(e)); }

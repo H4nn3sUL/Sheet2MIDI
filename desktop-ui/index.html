@@ -10,7 +10,7 @@
 <body>
   <header class="top">
     <div class="brand"><div class="mark" aria-hidden="true">♫</div><div><strong>Sheet2MIDI</strong><small>LOCAL STUDIO</small></div></div>
-    <div class="top-actions"><span class="local"><i></i> Local</span><button id="settingsOpen" class="secondary">Settings</button></div>
+    <div class="top-actions"><span class="local"><i></i> Local</span><select id="language" aria-label="Language"></select><button id="settingsOpen" class="secondary">Settings</button></div>
   </header>
   <main>
     <section class="intro">
@@ -69,7 +69,7 @@
     <form id="settingsForm">
       <div class="panelHead"><div><div class="eyebrow">LOCAL</div><h2>Settings</h2></div><button type="button" id="settingsClose" class="secondary">Close</button></div>
       <p class="hint">Leave paths blank to use the bundled engines.</p>
-      <p class="hint">The bundled Microsoft Edge WebView2 Runtime includes Microsoft Defender SmartScreen. When enabled, it collects and sends end-user information to Microsoft as described in the Microsoft Privacy Statement and Edge Privacy Whitepaper. See the licenses folder for details.</p>
+      <p class="hint">Microsoft Defender SmartScreen may send end-user information to Microsoft when enabled. See the licenses folder for the Microsoft Privacy Statement and Edge Privacy Whitepaper.</p>
       <button type="button" id="discover" class="secondary">Find system installations</button>
       <label>Audiveris Java<input name="audiverisJava" placeholder="Bundled runtime"></label>
       <label>Audiveris app folder<input name="audiverisApp" placeholder="Bundled folder"></label>

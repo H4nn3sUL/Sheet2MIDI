@@ -1,4 +1,9 @@
 :root{color-scheme:dark;--bg:#101820;--panel:#19242d;--line:#30404a;--text:#edf3f3;--muted:#a2b3bb;--accent:#69ddc4;--ink:#10231f;--error:#ff9b91}
+#language{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:8px;max-width:145px}
+#language:focus-visible{outline:2px solid var(--accent)}
+[dir=rtl] .job{text-align:right}
+[dir=rtl] .intro h1,[dir=rtl] h2{letter-spacing:normal}
+@media(max-width:540px){.top-actions{gap:7px}.brand small{display:none}#language{max-width:110px}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 "Segoe UI",system-ui,sans-serif}
 button,input{font:inherit}

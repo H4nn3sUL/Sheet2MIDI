@@ -11,6 +11,15 @@
 
 Sheet2MIDI is a local Windows desktop studio for converting sheet music images and PDFs into MIDI. Built with Tauri 2 and Rust, it uses Audiveris for optical music recognition and MuseScore as a fallback for complex notation.
 
+## Languages
+
+The interface supports 18 languages: English, German, Spanish, French, Italian,
+Portuguese, Russian, Simplified Chinese, Japanese, Korean, Arabic, Dutch, Polish,
+Turkish, Ukrainian, Hindi, Indonesian and Vietnamese. Choose a language in the
+top bar. The selection is saved locally, and Arabic uses a right-to-left layout.
+Engine logs, operating-system dialogs and unrecognized technical errors may
+remain in their original language or English.
+
 ## Features
 
 * Drag and drop PNG, JPEG, TIFF and PDF files into a sequential queue.
@@ -27,7 +36,7 @@ Sheet2MIDI is a local Windows desktop studio for converting sheet music images a
 
 1. Open [Releases](https://github.com/H4nn3sUL/Sheet2MIDI/releases).
 2. Download the Windows portable package when available and extract it to a writable folder.
-3. Start `Sheet2MIDI.exe`, select your export options and add a score.
+3. Start `Sheet2MIDI.exe`, choose a language, select your export options and add a score.
 4. Find results in `output/` and diagnostics in `runs/`.
 
 The portable build includes the required runtimes. Source builds require the engine assets described below.
@@ -56,6 +65,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File build/smoke.ps1
 ```
 
 The smoke test checks low-resolution PNG and multi-page PDF conversion with a BPM override and transposition. It requires the portable directory produced by the package build.
+
+Run `node --test test/i18n.test.js` to validate all language tables.
+The [release draft workflow](.github/workflows/prepare-release-draft.yml)
+builds the native executable and assembles a draft using the engines from the
+0.2.0 portable release. It never publishes the draft automatically.
 
 ## Repository layout
 

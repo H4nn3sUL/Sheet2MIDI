@@ -1,6 +1,11 @@
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $native = Join-Path $root 'src-tauri'
+Push-Location $root
+try {
+  & node --test test/i18n.test.js
+  if ($LASTEXITCODE -ne 0) { throw 'Language tests failed' }
+} finally { Pop-Location }
 Push-Location $native
 try {
   & cargo test --release --locked --features custom-protocol
