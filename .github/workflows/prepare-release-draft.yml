@@ -42,10 +42,12 @@ jobs:
           New-Item -ItemType Directory -Force $work | Out-Null
           gh release download v0.3.0 --repo $env:GITHUB_REPOSITORY --pattern 'Sheet2MIDI-0.3.0-multilingual-win64.zip' --dir $work
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          $bundle = Join-Path $work 'Sheet2MIDI-0.4.0-multilingual'
-          New-Item -ItemType Directory -Force $bundle | Out-Null
-          tar -xf (Join-Path $work 'Sheet2MIDI-0.3.0-multilingual-win64.zip') -C $bundle
+          tar -xf (Join-Path $work 'Sheet2MIDI-0.3.0-multilingual-win64.zip') -C $work
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $oldBundle = Join-Path $work 'Sheet2MIDI-portable-win64'
+          if (!(Test-Path (Join-Path $oldBundle 'engines/audiveris/app/audiveris.jar'))) { throw 'Unexpected bundle layout' }
+          $bundle = Join-Path $work 'Sheet2MIDI-0.4.0-multilingual'
+          Rename-Item -LiteralPath $oldBundle -NewName (Split-Path -Leaf $bundle)
           if (!(Test-Path (Join-Path $bundle 'engines/audiveris/app/audiveris.jar'))) { throw 'Unexpected bundle layout' }
           Copy-Item 'src-tauri/target/release/Sheet2MIDI.exe' (Join-Path $bundle 'Sheet2MIDI.exe') -Force
           $licenses = Join-Path $bundle 'licenses'
