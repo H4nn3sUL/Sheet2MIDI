@@ -21,7 +21,23 @@ pub fn home() -> PathBuf {
     std::env::current_exe().unwrap_or_default().parent().unwrap_or(Path::new(".")).to_path_buf()
 }
 fn resolve(home: &Path, override_path: &str, default: &str) -> PathBuf {
-    if override_path.is_empty() { home.join(default) } else { home.join(override_path) }
+    if override_path.is_empty() { home.join(default) } else {
+        let candidate = PathBuf::from(override_path);
+        if candidate.is_absolute() { candidate } else { home.join(candidate) }
+    }
+}
+pub fn resolve_musescore(home: &Path, override_path: &str) -> Result<PathBuf> {
+    let configured = resolve(home, override_path, "engines/musescore/bin/MuseScore4.exe");
+    let mut candidates = Vec::new();
+    if configured.is_file() { candidates.push(configured.clone()); }
+    if configured.is_dir() || configured.extension().is_none() {
+        for relative in ["bin/MuseScore4.exe", "MuseScore4.exe", "bin/musescore.exe", "musescore.exe", "bin/mscore.exe"] {
+            candidates.push(configured.join(relative));
+        }
+    }
+    candidates.into_iter().find(|p| p.is_file()).ok_or_else(|| {
+        format!("MuseScore was not found at '{}'. In Settings, choose MuseScore4.exe or its installation folder. Install MuseScore Studio from https://musescore.org/download.", configured.display())
+    })
 }
 pub fn output_dir(home: &Path, s: &Settings) -> PathBuf { resolve(home, &s.output_dir, "output") }
 pub fn hidden(cmd: &mut Command) {
@@ -81,6 +97,19 @@ fn collect(dir: &Path, ext: &[&str], out: &mut Vec<PathBuf>) -> Result<()> {
         else if p.extension().and_then(|x| x.to_str()).map(|x| ext.iter().any(|e| x.eq_ignore_ascii_case(e))).unwrap_or(false) { out.push(p); }
     }
     Ok(())
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn resolves_musescore_executable_or_install_folder() {
+        let root = std::env::temp_dir().join(format!("sheet2midi-path-{}", std::process::id()));
+        let bin = root.join("bin"); fs::create_dir_all(&bin).unwrap();
+        let exe = bin.join("MuseScore4.exe"); fs::write(&exe, b"test").unwrap();
+        assert_eq!(resolve_musescore(&root, &exe.to_string_lossy()).unwrap(), exe);
+        assert_eq!(resolve_musescore(&root, &root.to_string_lossy()).unwrap(), bin.join("MuseScore4.exe"));
+        let _ = fs::remove_dir_all(root);
+    }
 }
 fn read_score(p: &Path) -> Result<String> {
     if p.extension().and_then(|s| s.to_str()).unwrap_or("").eq_ignore_ascii_case("mxl") {
@@ -158,20 +187,26 @@ pub fn convert(input: &Path, home: &Path, settings: &Settings, mut status: impl 
             cmd.args(["-png","-r", &settings.render_dpi.clamp(100,600).to_string()]).arg(input).arg(run_dir.join("page"));
             run(&mut cmd, &log, settings.timeout_seconds)?;
         } else {
-            for n in selected {
+            let total = selected.len().max(1);
+            for (index, n) in selected.into_iter().enumerate() {
                 let mut cmd = Command::new(&pdf);
                 cmd.args(["-png","-r", &settings.render_dpi.clamp(100,600).to_string(), "-f", &n.to_string(), "-l", &n.to_string(), "-singlefile"])
                     .arg(input).arg(run_dir.join(format!("page-{n:04}")));
                 run(&mut cmd, &log, settings.timeout_seconds)?;
+                status(&format!("PROGRESS:{}", 5 + ((index + 1) * 13 / total)));
             }
         }
         let mut pages = Vec::new(); collect(&run_dir, &["png"], &mut pages)?;
         pages.sort_by_key(|p| p.file_stem().and_then(|s| s.to_str()).and_then(|s| s.rsplit('-').next()).and_then(|s| s.parse::<u32>().ok()).unwrap_or(0));
-        if pages.is_empty() { return Err("PDF contains no rendered pages".into()); } pages
+        if pages.is_empty() { return Err("PDF contains no rendered pages".into()); }
+        status("PROGRESS:18");
+        pages
     } else {
+        status("PROGRESS:18");
         let p = run_dir.join(format!("input.{ext}")); fs::copy(input, &p).map_err(err)?; vec![p]
     };
     status("OMR");
+    status("PROGRESS:20");
     let java = resolve(home, &settings.audiveris_java, "engines/audiveris/runtime/bin/java.exe");
     let app = resolve(home, &settings.audiveris_app, "engines/audiveris/app");
     let cp = format!("{};{}\\*", app.join("audiveris.jar").display(), app.display());
@@ -183,7 +218,8 @@ pub fn convert(input: &Path, home: &Path, settings: &Settings, mut status: impl 
         for attempt in 0..3 {
             let scaled = run_dir.join(format!("scaled-{i:04}-{attempt}.png"));
             let multiplier = [1.0, 1.5, 2.2][attempt];
-            let (factor, spacing) = scale::prepare(page, &scaled, settings.target_interline.clamp(12,40) as f32, multiplier, settings.crop)?;
+            let target = [settings.target_interline.clamp(12,40), 24, 30][attempt] as f32;
+            let (factor, spacing) = scale::prepare(page, &scaled, target, multiplier, settings.crop)?;
             append(&log, &format!("Page {} attempt {}: staff spacing {:?}, scale {:.2}", i+1, attempt+1, spacing, factor));
             let attempt_out = out.join(format!("attempt-{attempt}")); fs::create_dir_all(&attempt_out).map_err(err)?;
             let offset = fs::metadata(&log).map(|m| m.len()).unwrap_or(0);
@@ -194,13 +230,18 @@ pub fn convert(input: &Path, home: &Path, settings: &Settings, mut status: impl 
             let detail = log_tail_from(&log, offset);
             found.clear(); collect(&attempt_out, &["mxl","musicxml","xml"], &mut found)?; found.sort();
             let notes_found = found.iter().any(|p| read_score(p).map(|s| s.contains("<pitch>") || s.contains("<unpitched>")).unwrap_or(false));
-            if result.is_ok() && notes_found { break; }
+            if result.is_ok() && notes_found {
+                status(&format!("PROGRESS:{}", 20 + ((i + 1) * 58 / pages.len().max(1))));
+                break;
+            }
             let low = scale::low_resolution(&detail);
             last_error = if low { "Resolution is too low or staff lines were not detected. Try a higher-resolution, straight scan.".into() }
+                else if !found.is_empty() { "Audiveris created a score without readable notes. Check the scan and OMR diagnostics.".into() }
                 else { result.err().unwrap_or_else(|| "Audiveris did not recognize any notes.".into()) };
             found.clear();
             if !low && (detail.contains("ClassNotFoundException") || detail.contains("OutOfMemoryError")) { break; }
-            append(&log, &format!("Retrying after error: {last_error}"));
+            if attempt < 2 { append(&log, &format!("Retrying with a different scale after: {last_error}")); }
+            status(&format!("PROGRESS:{}", 20 + ((i * 58 + (attempt + 1) * 18 / 3) / pages.len().max(1))));
         }
         if found.is_empty() { return Err(format!("{last_error} Log: {}", log.display())); }
         for f in found { scores.push(read_score(&f)?); }
@@ -208,15 +249,21 @@ pub fn convert(input: &Path, home: &Path, settings: &Settings, mut status: impl 
     let xml = score::prepare(&merge(&scores)?, settings.default_bpm.clamp(20,300), settings.override_bpm, settings.transpose.clamp(-24,24))?;
     let xml_path = run_dir.join("score.musicxml"); fs::write(&xml_path, &xml).map_err(err)?;
     status("MIDI");
+    status("PROGRESS:82");
     let midi_path = run_dir.join("result.mid");
     let method = match midi::convert(&xml) {
         Ok(bytes) => { fs::write(&midi_path, bytes).map_err(err)?; "Rust".to_owned() },
         Err(reason) => {
             let mut f = fs::OpenOptions::new().create(true).append(true).open(&log).map_err(err)?;
             let _ = writeln!(f, "MuseScore-Fallback: {reason}");
-            let muse = resolve(home, &settings.musescore, "engines/musescore/bin/MuseScore4.exe");
+            let muse = resolve_musescore(home, &settings.musescore)?;
             let mut cmd = Command::new(muse); cmd.arg("-o").arg(&midi_path).arg(&xml_path);
-            run(&mut cmd, &log, settings.timeout_seconds)?; "MuseScore".to_owned()
+            status("MuseScore");
+            run(&mut cmd, &log, settings.timeout_seconds)?;
+            if !midi_path.is_file() || fs::metadata(&midi_path).map(|m| m.len()).unwrap_or(0) == 0 {
+                return Err("MuseScore ran but did not create a MIDI file. Check the process log and MuseScore version.".into());
+            }
+            "MuseScore".to_owned()
         }
     };
     let bytes = fs::read(&midi_path).map_err(err)?;
@@ -236,7 +283,7 @@ pub fn convert(input: &Path, home: &Path, settings: &Settings, mut status: impl 
                     if target.exists() { warnings.push(format!("{format}: already exists")); continue; }
                     let result = if format == "musicxml" { fs::copy(&xml_path, &target).map(|_| ()).map_err(err) }
                     else {
-                        let muse = resolve(home, &settings.musescore, "engines/musescore/bin/MuseScore4.exe");
+                        let muse = resolve_musescore(home, &settings.musescore)?;
                         let mut cmd = Command::new(muse); cmd.arg("-o").arg(&target).arg(&xml_path);
                         run(&mut cmd, &log, settings.timeout_seconds).and_then(|_| {
                             if target.metadata().map(|m| m.len() > 0).unwrap_or(false) { Ok(()) } else { Err("Missing output".into()) }

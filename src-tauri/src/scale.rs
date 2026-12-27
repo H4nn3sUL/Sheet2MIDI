@@ -59,7 +59,13 @@ pub fn prepare(input: &Path, output: &Path, target: f32, multiplier: f32, crop: 
 }
 pub fn low_resolution(log: &str) -> bool {
     let s = log.to_ascii_lowercase();
-    ["too low interline","interline value of","checkresolution","sheet ignored","resolution is too low"].iter().any(|k| s.contains(k))
+    if s.contains("too low interline") || s.contains("resolution is too low") { return true; }
+    s.lines().any(|line| {
+        if !line.contains("sheet ignored") && !line.contains("interline value of") { return false; }
+        let Some((_, rest)) = line.split_once("interline value of") else { return false; };
+        let digits: String = rest.trim_start().chars().take_while(|c| c.is_ascii_digit() || *c == '.').collect();
+        digits.parse::<f32>().is_ok_and(|value| value < 12.0)
+    })
 }
 #[cfg(test)]
 mod tests {
@@ -71,6 +77,7 @@ mod tests {
     }
     #[test] fn recognizes_audiveris_error() {
         assert!(low_resolution("Sheet ignored: interline value of 7 pixels at ScaleBuilder.checkResolution"));
+        assert!(!low_resolution("ScaleBuilder.checkResolution completed at interline value of 18 pixels"));
         assert!(!low_resolution("Java not found"));
     }
 }

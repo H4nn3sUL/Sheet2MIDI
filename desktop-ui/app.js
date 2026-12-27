@@ -1,7 +1,15 @@
-import { initLanguage, t } from './i18n.js';
+import { initLanguage, t, ui } from './i18n.js';
 const $ = id => document.getElementById(id);
 const invoke = window.__TAURI__.core.invoke;
 let jobs = [], selected = 0, previewId = 0, detailKey = '', config = {};
+let advanced = false;
+const progressSeen = new Map();
+function etaLabel(seconds) {
+  if (seconds == null || !Number.isFinite(seconds)) return '';
+  if (seconds <= 0) return '';
+  const mins = Math.ceil(seconds / 60);
+  return mins >= 1 ? `≈ ${mins} ${ui(5)}` : `≈ ${Math.max(1, Math.ceil(seconds))} ${ui(4)}`;
+}
 function fillOptions(s) {
   $('defaultBpm').value = s.defaultBpm ?? 120; $('overrideBpm').value = s.overrideBpm ?? '';
   $('transpose').value = s.transpose ?? 0; $('pdfPages').value = s.pdfPages ?? '';
@@ -40,10 +48,24 @@ function render() {
   const queue = $('queue'); queue.replaceChildren();
   if (!jobs.length) queue.append(el('p', 'empty', t('No files added yet.')));
   for (const j of jobs) {
-    const row = el('button', 'job' + (j.id === selected ? ' selected' : ''));
-    row.setAttribute('aria-pressed', String(j.id === selected));
-    row.append(el('span', 'jobName', j.name), el('span', 'state ' + j.status, t(j.status)));
-    row.onclick = () => { selected = j.id; render(); }; queue.append(row);
+    const row = el('div', 'job' + (j.id === selected ? ' selected' : ''));
+    row.setAttribute('role', 'button'); row.tabIndex = 0; row.setAttribute('aria-pressed', String(j.id === selected));
+    const head = el('div', 'jobHead');
+    head.append(el('span', 'jobName', j.name), el('span', 'state ' + j.status, t(j.status)));
+    const pct = Math.max(0, Math.min(100, Number(j.progress || 0)));
+    const track = el('div', 'progressTrack'); track.setAttribute('role','progressbar'); track.setAttribute('aria-valuemin','0'); track.setAttribute('aria-valuemax','100'); track.setAttribute('aria-valuenow',String(pct)); track.setAttribute('aria-label',`${pct}%`);
+    const fill = el('div', 'progressFill'); fill.style.width = `${pct}%`; track.append(fill);
+    const meta = el('div', 'progressMeta'); meta.append(el('span', '', `${pct}% · ${t(j.status)}`));
+    if (j.status !== 'Done' && j.status !== 'Error') {
+      const lastUpdate = progressSeen.get(j.id) || Date.now();
+      const eta = etaLabel(j.etaSeconds == null ? null : Math.max(0, j.etaSeconds - (Date.now() - lastUpdate) / 1000));
+      if (eta) meta.append(el('span', 'eta', eta));
+      else if (j.status !== 'Pending') meta.append(el('span', 'eta', '…'));
+    }
+    row.append(head, track, meta);
+    row.onclick = () => { selected = j.id; render(); };
+    row.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selected = j.id; render(); } };
+    queue.append(row);
   }
   const j = jobs.find(x => x.id === selected);
   $('diagnose').disabled = !j?.logPath;
@@ -53,7 +75,14 @@ function render() {
     detailKey = key; const d = $('details'); d.replaceChildren();
     if (!j) d.append(el('p', 'empty', t('Select an item from the queue.')));
     else {
-      d.append(el('h3', '', j.name), el('p', '', j.error ? t(j.error) : (j.output ? j.output + ' · ' + j.method : t('Status') + ' · ' + t(j.status))));
+      d.append(el('h3', '', j.name));
+      const summary = el('p', '', j.error ? t(j.error) : (j.output ? j.output + ' · ' + j.method : t('Status') + ' · ' + t(j.status)));
+      d.append(summary);
+      if (j.error?.startsWith('MuseScore was not found')) {
+        const help = el('a', 'helpLink', 'Download MuseScore Studio and choose MuseScore4.exe in Settings');
+        help.href = 'https://musescore.org/download'; help.target = '_blank'; help.rel = 'noreferrer';
+        d.append(help);
+      }
       if (j.output) {
         const a = el('div', 'detailActions'), save = el('button', 'primary', t('Save MIDI')), reveal = el('button', 'secondary', t('Show in folder'));
         save.onclick = () => { void call('save_midi', { id: j.id }).catch(() => {}); };
@@ -65,7 +94,12 @@ function render() {
 }
 async function refresh() {
   try {
-    jobs = await invoke('jobs');
+    const updated = await invoke('jobs');
+    for (const job of updated) {
+      const old = jobs.find(item => item.id === job.id);
+      if (!old || old.progress !== job.progress || old.status !== job.status) progressSeen.set(job.id, Date.now());
+    }
+    jobs = updated;
     if (!selected && jobs.length) selected = jobs[0].id;
     render();
     if (!$('log').hidden && selected) {
@@ -87,6 +121,17 @@ $('settingsOpen').onclick = async () => {
   try { config = await call('get_settings'); fill(config); $('settingsForm').elements.crop.checked = config.crop; $('settingsError').textContent = ''; $('settings').showModal(); } catch {}
 };
 $('settingsClose').onclick = () => $('settings').close();
+$('modeToggle').onclick = () => {
+  advanced = !advanced; document.body.classList.toggle('advanced-mode', advanced);
+  $('modeToggle').textContent = ui(advanced ? 1 : 0); $('modeToggle').setAttribute('aria-pressed', String(advanced));
+};
+$('clearDone').onclick = async () => {
+  try { await call('clear_finished'); if (selected && !jobs.some(j => j.id === selected && !['Done','Error'].includes(j.status))) selected = 0; await refresh(); } catch {}
+};
+for (const button of document.querySelectorAll('.browse')) button.onclick = async () => {
+  const path = await call('choose_engine', { kind: button.dataset.engine });
+  if (path) $('settingsForm').elements[button.dataset.engine].value = path;
+};
 $('discover').onclick = async () => {
   try {
     const found = await call('discover_system');
@@ -128,8 +173,15 @@ initLanguage(() => {
   detailKey = ''; render();
   if (selected) void showPreview(selected);
   $('logToggle').textContent = t($('log').hidden ? 'Expand' : 'Collapse');
+  $('modeToggle').textContent = ui(advanced ? 1 : 0); $('clearDone').textContent = ui(2);
+  for (const button of document.querySelectorAll('.browse')) button.textContent = ui(3);
   renderEngines();
 });
+setInterval(() => {
+  if (!jobs.length) return;
+  const running = jobs.find(j => j.id === selected && !['Done','Error','Pending'].includes(j.status));
+  if (running) render();
+}, 1000);
 function renderEngines() {
   const engines = $('engines'); engines.replaceChildren();
   for (const label of ['Native Shell', 'Local engines']) {
@@ -145,5 +197,7 @@ try {
     if (p.type === 'drop') void add(p.paths);
   });
   renderEngines();
+  $('modeToggle').textContent = ui(0); $('clearDone').textContent = ui(2);
+  for (const button of document.querySelectorAll('.browse')) button.textContent = ui(3);
   await refresh(); setInterval(refresh, 1200);
 } catch (e) { notice(String(e)); }

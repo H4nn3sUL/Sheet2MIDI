@@ -8,6 +8,27 @@ export const languages = {
   pl: 'Polski', tr: 'Türkçe', uk: 'Українська', hi: 'हिन्दी',
   id: 'Bahasa Indonesia', vi: 'Tiếng Việt'
 };
+export const uiLabels = {
+  en:['Advanced view','Simple view','Clear finished','Browse','sec','min'],
+  de:['Erweiterte Ansicht','Einfache Ansicht','Fertige entfernen','Auswählen','Sek.','Min.'],
+  es:['Vista avanzada','Vista simple','Quitar terminados','Buscar','s','min'],
+  fr:['Vue avancée','Vue simple','Effacer les fichiers terminés','Parcourir','s','min'],
+  it:['Vista avanzata','Vista semplice','Rimuovi completati','Sfoglia','s','min'],
+  pt:['Vista avançada','Vista simples','Limpar concluídos','Procurar','s','min'],
+  ru:['Расширенный режим','Простой режим','Убрать завершённые','Выбрать','с','мин'],
+  zh:['高级视图','简洁视图','清除已完成','浏览','秒','分'],
+  ja:['詳細表示','シンプル表示','完了分を消去','参照','秒','分'],
+  ko:['고급 보기','간단히 보기','완료 항목 지우기','찾아보기','초','분'],
+  ar:['عرض متقدم','عرض بسيط','مسح المكتمل','استعراض','ث','د'],
+  nl:['Uitgebreide weergave','Eenvoudige weergave','Voltooide wissen','Bladeren','sec','min'],
+  pl:['Widok zaawansowany','Widok prosty','Usuń zakończone','Przeglądaj','s','min'],
+  tr:['Gelişmiş görünüm','Basit görünüm','Tamamlananları temizle','Gözat','sn','dk'],
+  uk:['Розширений режим','Простий режим','Очистити завершені','Огляд','с','хв'],
+  hi:['उन्नत दृश्य','सरल दृश्य','पूर्ण हटाएँ','ब्राउज़ करें','सेकंड','मिनट'],
+  id:['Tampilan lanjutan','Tampilan sederhana','Hapus yang selesai','Telusuri','dtk','mnt'],
+  vi:['Chế độ nâng cao','Chế độ đơn giản','Xóa mục đã xong','Duyệt','giây','phút']
+};
+export const ui = key => uiLabels[current]?.[key] || uiLabels.en[key];
 
 const keys = `LOCAL STUDIO
 Local

@@ -24,10 +24,12 @@ remain in their original language or English.
 
 * Drag and drop PNG, JPEG, TIFF and PDF files into a sequential queue.
 * Automatic image scaling, staff spacing estimation and OMR retries.
+* Per-file progress, approximate remaining time and a quieter basic view.
+* A detailed view for process logs, plus a clear-finished queue action.
 * Set a default tempo or override BPM, transpose by semitones and select PDF pages.
 * Export MIDI and optionally MusicXML, MXL, WAV, MP3 or OGG.
 * Inspect scaled inputs, available Audiveris binary images and process logs.
-* Keep conversion data on your computer. Engine paths can be overridden in settings.
+* Keep conversion data on your computer. Browse to installed engine files or folders in settings.
 
 <p align="center"><img src="docs/workflow.svg" alt="Illustration of conversion options and output formats" width="90%"></p>
 <p align="center"><sub>Illustration of the export workspace.</sub></p>
@@ -43,9 +45,14 @@ The portable build includes the required runtimes. Source builds require the eng
 
 ## How it works
 
-The app renders PDF pages, estimates staff spacing and prepares images for Audiveris. It combines recognized MusicXML pages, applies tempo and transposition settings, then exports MIDI in Rust. Unsupported notation is routed to MuseScore. Additional audio and compressed MusicXML exports use MuseScore.
+The app renders PDF pages, estimates staff spacing and prepares images for Audiveris. It combines recognized MusicXML pages, applies tempo and transposition settings, then exports supported scores in Rust. Complex notation uses the bundled MuseScore fallback. Additional audio and compressed MusicXML exports also use MuseScore. A configured MuseScore path can point to its executable or install folder.
 
-OMR accuracy depends on scan quality. Check results for missed notes, tempo markings and cross-page ties. Page merging matches parts by name and order. The fixed WebView2 runtime in portable builds requires periodic updates.
+OMR accuracy depends on scan quality. The app now retries with distinct scale targets and labels low resolution only when Audiveris reports a measured interline below 12 pixels. Check results for missed notes, tempo markings and cross-page ties. Page merging matches parts by name and order. The fixed WebView2 runtime in portable builds requires periodic updates.
+
+If MuseScore is missing, open Settings and choose the MuseScore executable or
+its installation folder. The app checks common Windows install locations too.
+Otherwise download MuseScore Studio from [musescore.org/download](https://musescore.org/download),
+install it, then use **Find installed tools** or **Browse** and save Settings.
 
 ## Development
 
@@ -69,7 +76,7 @@ The smoke test checks low-resolution PNG and multi-page PDF conversion with a BP
 Run `node --test test/i18n.test.js` to validate all language tables.
 The [release draft workflow](.github/workflows/prepare-release-draft.yml)
 builds the native executable and assembles a draft using the engines from the
-0.2.0 portable release. It never publishes the draft automatically.
+0.3.0 multilingual release. It never publishes the draft automatically.
 
 ## Repository layout
 

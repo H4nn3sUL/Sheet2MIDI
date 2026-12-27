@@ -10,13 +10,13 @@
 <body>
   <header class="top">
     <div class="brand"><div class="mark" aria-hidden="true">♫</div><div><strong>Sheet2MIDI</strong><small>LOCAL STUDIO</small></div></div>
-    <div class="top-actions"><span class="local"><i></i> Local</span><select id="language" aria-label="Language"></select><button id="settingsOpen" class="secondary">Settings</button></div>
+    <div class="top-actions"><span class="local"><i></i> Local</span><select id="language" aria-label="Language"></select><button id="modeToggle" class="secondary" aria-pressed="false">Advanced view</button><button id="settingsOpen" class="secondary">Settings</button></div>
   </header>
   <main>
     <section class="intro">
       <div class="eyebrow">SHEET MUSIC RECOGNITION</div>
       <h1>From sheet music to MIDI</h1>
-      <p>Recognize sheet music images and PDFs locally and export them as MIDI.</p>
+      <p>Turn a scan or PDF into editable MIDI, right on your computer.</p>
     </section>
     <div id="engines" class="engines" aria-live="polite"></div>
     <section class="panel optionsPanel">
@@ -47,7 +47,7 @@
           <button id="choose" class="primary">Select files</button>
         </section>
         <section class="panel queuePanel">
-          <div class="panelHead"><div><div class="eyebrow">PROCESSING</div><h2>Queue <span id="count" class="count">0</span></h2></div></div>
+          <div class="panelHead"><div><div class="eyebrow">YOUR FILES</div><h2>Queue <span id="count" class="count">0</span></h2></div><button id="clearDone" class="quiet" type="button">Clear finished</button></div>
           <div id="queue" class="queue"><p class="empty">No files added yet.</p></div>
         </section>
       </div>
@@ -62,7 +62,7 @@
         </div>
       </aside>
     </div>
-    <section class="panel logPanel"><div class="panelHead"><div><div class="eyebrow">DIAGNOSTICS</div><h2>Log</h2></div><button id="logToggle" class="secondary">Expand</button></div><pre id="log" hidden></pre></section>
+    <section class="panel logPanel advanced-only"><div class="panelHead"><div><div class="eyebrow">DIAGNOSTICS</div><h2>Log</h2></div><button id="logToggle" class="secondary">Expand</button></div><pre id="log" hidden></pre></section>
     <p id="notice" role="status" class="notice"></p>
   </main>
   <dialog id="settings">
@@ -70,11 +70,12 @@
       <div class="panelHead"><div><div class="eyebrow">LOCAL</div><h2>Settings</h2></div><button type="button" id="settingsClose" class="secondary">Close</button></div>
       <p class="hint">Leave paths blank to use the bundled engines.</p>
       <p class="hint">Microsoft Defender SmartScreen may send end-user information to Microsoft when enabled. See the licenses folder for the Microsoft Privacy Statement and Edge Privacy Whitepaper.</p>
-      <button type="button" id="discover" class="secondary">Find system installations</button>
-      <label>Audiveris Java<input name="audiverisJava" placeholder="Bundled runtime"></label>
-      <label>Audiveris app folder<input name="audiverisApp" placeholder="Bundled folder"></label>
-      <label>MuseScore<input name="musescore" placeholder="Bundled engine"></label>
-      <label>pdftoppm<input name="pdftoppm" placeholder="Bundled engine"></label>
+      <div class="settingsActions"><button type="button" id="discover" class="secondary">Find installed tools</button><a href="https://musescore.org/download" target="_blank" rel="noreferrer">Get MuseScore Studio</a></div>
+      <p class="hint">For MuseScore fallback, select MuseScore4.exe or its installation folder. The app also checks common Windows install locations.</p>
+      <label>Audiveris Java<div class="pathField"><input name="audiverisJava" placeholder="Bundled runtime"><button type="button" class="browse" data-engine="audiverisJava">Browse</button></div></label>
+      <label>Audiveris app folder<div class="pathField"><input name="audiverisApp" placeholder="Bundled folder"><button type="button" class="browse" data-engine="audiverisApp">Browse</button></div></label>
+      <label>MuseScore<div class="pathField"><input name="musescore" placeholder="Bundled engine"><button type="button" class="browse" data-engine="musescore">Browse</button></div></label>
+      <label>pdftoppm<div class="pathField"><input name="pdftoppm" placeholder="Bundled engine"><button type="button" class="browse" data-engine="pdftoppm">Browse</button></div></label>
       <label>Output folder<input name="outputDir" placeholder="output"></label>
       <div class="fields">
         <label>PDF-DPI<input name="renderDpi" type="number" min="100" max="600" required></label>

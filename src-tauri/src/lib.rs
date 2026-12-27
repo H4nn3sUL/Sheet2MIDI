@@ -12,6 +12,7 @@ use std::{fs, io::{Read, Seek, SeekFrom}, path::{Path, PathBuf}, process::Comman
 struct Job {
     id: u64, name: String, path: String, status: String, output: Option<String>,
     method: Option<String>, error: Option<String>, log_path: Option<String>,
+    progress: u8, eta_seconds: Option<u64>,
 }
 struct Inner { settings: Settings, jobs: Vec<Job>, running: bool, next: u64 }
 #[derive(Clone)]
@@ -31,18 +32,25 @@ fn worker(shared: Shared) {
             } else { s.running = false; None }
         };
         let Some((id, path, settings)) = next else { break };
+        let started = std::time::Instant::now();
         let state = shared.clone();
         let result = pipeline::convert(Path::new(&path), &home(), &settings, |stage| {
             let mut s = state.0.lock().unwrap();
             if let Some(j) = s.jobs.iter_mut().find(|j| j.id == id) {
                 if let Some(log) = stage.strip_prefix("LOG:") { j.log_path = Some(log.into()); }
+                else if let Some(progress) = stage.strip_prefix("PROGRESS:").and_then(|v| v.parse::<u8>().ok()) {
+                    j.progress = progress.min(99);
+                    j.eta_seconds = if j.progress > 0 {
+                        Some((started.elapsed().as_secs_f64() * (100 - j.progress) as f64 / j.progress as f64).round() as u64)
+                    } else { None };
+                }
                 else { j.status = stage.into(); }
             }
         });
         let mut s = shared.0.lock().unwrap();
         if let Some(j) = s.jobs.iter_mut().find(|j| j.id == id) {
             match result {
-                Ok((p, m)) => { j.status = "Done".into(); j.output = Some(p.display().to_string()); j.method = Some(m); }
+                Ok((p, m)) => { j.status = "Done".into(); j.progress = 100; j.eta_seconds = Some(0); j.output = Some(p.display().to_string()); j.method = Some(m); }
                 Err(e) => { j.status = "Error".into(); j.error = Some(e); }
             }
         }
@@ -59,7 +67,7 @@ fn queue_files(paths: Vec<String>, state: tauri::State<'_, Shared>) -> Result<()
             if !p.is_file() || !["png","jpg","jpeg","tif","tiff","pdf"].contains(&ext.as_str()) { continue; }
             let id = s.next; s.next += 1;
             s.jobs.push(Job { id, name: p.file_name().unwrap_or_default().to_string_lossy().into(),
-                path, status: "Pending".into(), output: None, method: None, error: None, log_path: None });
+                path, status: "Pending".into(), output: None, method: None, error: None, log_path: None, progress: 0, eta_seconds: None });
         }
         if !s.running && s.jobs.iter().any(|j| j.status == "Pending") { s.running = true; true } else { false }
     };
@@ -68,6 +76,10 @@ fn queue_files(paths: Vec<String>, state: tauri::State<'_, Shared>) -> Result<()
 }
 #[tauri::command]
 fn jobs(state: tauri::State<'_, Shared>) -> Vec<Job> { state.0.lock().unwrap().jobs.clone() }
+#[tauri::command]
+fn clear_finished(state: tauri::State<'_, Shared>) {
+    state.0.lock().unwrap().jobs.retain(|job| !matches!(job.status.as_str(), "Done" | "Error"));
+}
 #[tauri::command]
 async fn choose_files() -> Vec<String> {
     tauri::async_runtime::spawn_blocking(|| {
@@ -142,11 +154,32 @@ async fn diagnostic_image(id: u64, index: usize, state: tauri::State<'_, Shared>
 fn discover_system() -> Settings {
     let pf = std::env::var("ProgramFiles").unwrap_or_else(|_| "C:\\Program Files".into());
     let a = Path::new(&pf).join("Audiveris");
-    let m = Path::new(&pf).join("MuseScore 4/bin/MuseScore4.exe");
+    let local = std::env::var("LOCALAPPDATA").unwrap_or_default();
+    let muse_candidates = [
+        Path::new(&pf).join("MuseScore 4/bin/MuseScore4.exe"),
+        Path::new(&pf).join("MuseScore Studio/bin/MuseScore4.exe"),
+        Path::new(&local).join("Programs/MuseScore 4/bin/MuseScore4.exe"),
+        Path::new(&local).join("Programs/MuseScore Studio/bin/MuseScore4.exe"),
+    ];
     let java = a.join("runtime/bin/java.exe"); let app = a.join("app");
     let mut s = Settings::default();
     if java.is_file() && app.join("audiveris.jar").is_file() { s.audiveris_java = java.display().to_string(); s.audiveris_app = app.display().to_string(); }
-    if m.is_file() { s.musescore = m.display().to_string(); } s
+    if let Some(m) = muse_candidates.into_iter().find(|p| p.is_file()) { s.musescore = m.display().to_string(); }
+    s
+}
+#[tauri::command]
+async fn choose_engine(kind: String) -> Option<String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let dialog = rfd::FileDialog::new();
+        let picked = match kind.as_str() {
+            "musescore" => dialog.add_filter("MuseScore executable", &["exe"]).pick_file(),
+            "audiverisJava" => dialog.add_filter("Java executable", &["exe"]).pick_file(),
+            "audiverisApp" => dialog.pick_folder(),
+            "pdftoppm" => dialog.add_filter("PDF renderer", &["exe"]).pick_file(),
+            _ => return None,
+        };
+        picked.map(|p| p.display().to_string())
+    }).await.unwrap_or(None)
 }
 fn job_path(state: &Shared, id: u64, output: bool) -> Result<String, String> {
     let s = state.0.lock().unwrap(); let j = s.jobs.iter().find(|j| j.id == id).ok_or("Entry not found")?;
@@ -223,7 +256,7 @@ pub fn run() {
     if fs::create_dir_all(&data).is_ok() { std::env::set_var("WEBVIEW2_USER_DATA_FOLDER", data); }
     let state = Shared(Arc::new(Mutex::new(Inner { settings: load_settings(), jobs: vec![], running: false, next: 1 })));
     tauri::Builder::default().manage(state).invoke_handler(tauri::generate_handler![
-        queue_files, jobs, choose_files, get_settings, save_settings, discover_system, log_text, preview, save_midi, reveal,
-        diagnostics, diagnostic_image
+        queue_files, jobs, clear_finished, choose_files, get_settings, save_settings, discover_system, log_text, preview, save_midi, reveal,
+        diagnostics, diagnostic_image, choose_engine
     ]).run(tauri::generate_context!()).expect("Tauri runtime failed");
 }
