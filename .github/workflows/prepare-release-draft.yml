@@ -31,12 +31,12 @@ jobs:
         run: |
           node --test test/i18n.test.js
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          cargo test --manifest-path src-tauri/Cargo.toml --release --locked --features custom-protocol
+          cargo test --manifest-path src-tauri/Cargo.toml --release --features custom-protocol
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Build native executable
         shell: pwsh
         run: |
-          cargo build --manifest-path src-tauri/Cargo.toml --release --locked --features custom-protocol
+          cargo build --manifest-path src-tauri/Cargo.toml --release --features custom-protocol
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Assemble portable package
         shell: pwsh
