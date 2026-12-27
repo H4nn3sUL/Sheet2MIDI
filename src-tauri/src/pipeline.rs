@@ -14,7 +14,7 @@ pub struct Settings {
 }
 impl Default for Settings {
     fn default() -> Self { Self { audiveris_java: String::new(), audiveris_app: String::new(),
-        musescore: String::new(), pdftoppm: String::new(), output_dir: String::new(), render_dpi: 300, timeout_seconds: 1200,
+        musescore: String::new(), pdftoppm: String::new(), output_dir: String::new(), render_dpi: 450, timeout_seconds: 1200,
         default_bpm: 120, override_bpm: None, transpose: 0, pdf_pages: String::new(), target_interline: 18, crop: true, exports: vec![] } }
 }
 pub fn home() -> PathBuf {
@@ -30,9 +30,16 @@ pub fn resolve_musescore(home: &Path, override_path: &str) -> Result<PathBuf> {
     let configured = resolve(home, override_path, "engines/musescore/bin/MuseScore4.exe");
     let mut candidates = Vec::new();
     if configured.is_file() { candidates.push(configured.clone()); }
+    let names = ["MuseScore4.exe", "MuseScore Studio.exe", "musescore.exe", "mscore.exe"];
     if configured.is_dir() || configured.extension().is_none() {
-        for relative in ["bin/MuseScore4.exe", "MuseScore4.exe", "bin/musescore.exe", "musescore.exe", "bin/mscore.exe"] {
-            candidates.push(configured.join(relative));
+        for name in names { candidates.push(configured.join(name)); candidates.push(configured.join("bin").join(name)); }
+    }
+    #[cfg(windows)] {
+        let pf = std::env::var("ProgramFiles").unwrap_or_else(|_| "C:\\Program Files".into());
+        let local = std::env::var("LOCALAPPDATA").unwrap_or_default();
+        for base in [PathBuf::from(&pf).join("MuseScore 4"), PathBuf::from(&pf).join("MuseScore Studio"),
+            PathBuf::from(&local).join("Programs/MuseScore 4"), PathBuf::from(&local).join("Programs/MuseScore Studio")] {
+            for name in names { candidates.push(base.join("bin").join(name)); candidates.push(base.join(name)); }
         }
     }
     candidates.into_iter().find(|p| p.is_file()).ok_or_else(|| {
@@ -144,6 +151,16 @@ fn renumber(mut measure: String, number: usize) -> String {
 }
 fn merge(scores: &[String]) -> Result<String> {
     if scores.is_empty() { return Err("No MusicXML generated".into()); }
+    let mut groups: Vec<(Vec<String>, usize, Vec<String>)> = Vec::new();
+    for xml in scores {
+        let doc = roxmltree::Document::parse_with_options(xml,
+            roxmltree::ParsingOptions { allow_dtd: true, ..Default::default() }).map_err(err)?;
+        let names = part_names(&doc);
+        let count = doc.root_element().children().filter(|n| n.has_tag_name("part")).count();
+        if let Some(group) = groups.iter_mut().find(|g| g.0 == names && g.1 == count) { group.2.push(xml.clone()); }
+        else { groups.push((names, count, vec![xml.clone()])); }
+    }
+    let scores = &groups.into_iter().max_by_key(|g| g.2.len()).ok_or("No compatible score pages")?.2;
     let docs: Vec<_> = scores.iter().map(|s| roxmltree::Document::parse_with_options(s,
         roxmltree::ParsingOptions { allow_dtd: true, ..Default::default() }).map_err(err)).collect::<Result<_>>()?;
     let names = part_names(&docs[0]);
@@ -225,12 +242,15 @@ pub fn convert(input: &Path, home: &Path, settings: &Settings, mut status: impl 
             let offset = fs::metadata(&log).map(|m| m.len()).unwrap_or(0);
             let mut cmd = Command::new(&java);
             cmd.args(["--add-exports=java.desktop/sun.awt.image=ALL-UNNAMED","--enable-native-access=ALL-UNNAMED","-Xmx4G","-cp"])
-                .arg(&cp).args(["Audiveris","-batch","-save","-export","-output"]).arg(&attempt_out).arg("--").arg(&scaled);
+                .arg(&cp).args(["Audiveris","-batch","-export","-output"]).arg(&attempt_out).arg("--").arg(&scaled);
             let result = run(&mut cmd, &log, settings.timeout_seconds);
             let detail = log_tail_from(&log, offset);
             found.clear(); collect(&attempt_out, &["mxl","musicxml","xml"], &mut found)?; found.sort();
             let notes_found = found.iter().any(|p| read_score(p).map(|s| s.contains("<pitch>") || s.contains("<unpitched>")).unwrap_or(false));
-            if result.is_ok() && notes_found {
+            // Audiveris can report a non-zero exit after writing a usable score
+            // (for example, when a later export/cleanup step fails). Keep valid notes.
+            if notes_found {
+                if let Err(error) = &result { append(&log, &format!("Audiveris produced usable MusicXML despite {error}")); }
                 status(&format!("PROGRESS:{}", 20 + ((i + 1) * 58 / pages.len().max(1))));
                 break;
             }
@@ -243,9 +263,13 @@ pub fn convert(input: &Path, home: &Path, settings: &Settings, mut status: impl 
             if attempt < 2 { append(&log, &format!("Retrying with a different scale after: {last_error}")); }
             status(&format!("PROGRESS:{}", 20 + ((i * 58 + (attempt + 1) * 18 / 3) / pages.len().max(1))));
         }
-        if found.is_empty() { return Err(format!("{last_error} Log: {}", log.display())); }
+        if found.is_empty() {
+            append(&log, &format!("Page {} skipped: {last_error}", i + 1));
+            continue;
+        }
         for f in found { scores.push(read_score(&f)?); }
     }
+    if scores.is_empty() { return Err(format!("No pages produced readable notes. Check scan quality and the OMR diagnostics. Log: {}", log.display())); }
     let xml = score::prepare(&merge(&scores)?, settings.default_bpm.clamp(20,300), settings.override_bpm, settings.transpose.clamp(-24,24))?;
     let xml_path = run_dir.join("score.musicxml"); fs::write(&xml_path, &xml).map_err(err)?;
     status("MIDI");
@@ -257,7 +281,9 @@ pub fn convert(input: &Path, home: &Path, settings: &Settings, mut status: impl 
             let mut f = fs::OpenOptions::new().create(true).append(true).open(&log).map_err(err)?;
             let _ = writeln!(f, "MuseScore-Fallback: {reason}");
             let muse = resolve_musescore(home, &settings.musescore)?;
-            let mut cmd = Command::new(muse); cmd.arg("-o").arg(&midi_path).arg(&xml_path);
+            // Factory settings avoid per-user CLI plugin/profile crashes; -f lets
+            // MuseScore export imperfect OMR scores instead of aborting on warnings.
+            let mut cmd = Command::new(muse); cmd.args(["-F", "-f", "-o"]).arg(&midi_path).arg(&xml_path);
             status("MuseScore");
             run(&mut cmd, &log, settings.timeout_seconds)?;
             if !midi_path.is_file() || fs::metadata(&midi_path).map(|m| m.len()).unwrap_or(0) == 0 {
@@ -284,7 +310,7 @@ pub fn convert(input: &Path, home: &Path, settings: &Settings, mut status: impl 
                     let result = if format == "musicxml" { fs::copy(&xml_path, &target).map(|_| ()).map_err(err) }
                     else {
                         let muse = resolve_musescore(home, &settings.musescore)?;
-                        let mut cmd = Command::new(muse); cmd.arg("-o").arg(&target).arg(&xml_path);
+                        let mut cmd = Command::new(muse); cmd.args(["-F", "-f", "-o"]).arg(&target).arg(&xml_path);
                         run(&mut cmd, &log, settings.timeout_seconds).and_then(|_| {
                             if target.metadata().map(|m| m.len() > 0).unwrap_or(false) { Ok(()) } else { Err("Missing output".into()) }
                         })

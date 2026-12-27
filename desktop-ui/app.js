@@ -3,6 +3,14 @@ const $ = id => document.getElementById(id);
 const invoke = window.__TAURI__.core.invoke;
 let jobs = [], selected = 0, previewId = 0, detailKey = '', config = {};
 let advanced = false;
+const themeSelect = $('themeSelect');
+const savedTheme = localStorage.getItem('sheet2midi-theme');
+themeSelect.value = ['midnight','graphite','forest','paper','plum'].includes(savedTheme) ? savedTheme : 'midnight';
+document.documentElement.dataset.theme = themeSelect.value;
+themeSelect.addEventListener('change', () => {
+  document.documentElement.dataset.theme = themeSelect.value;
+  localStorage.setItem('sheet2midi-theme', themeSelect.value);
+});
 const progressSeen = new Map();
 function etaLabel(seconds) {
   if (seconds == null || !Number.isFinite(seconds)) return '';

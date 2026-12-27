@@ -1,7 +1,9 @@
 use image::{DynamicImage, ImageBuffer, Rgb, RgbImage, imageops::FilterType};
 use std::path::Path;
 type Result<T> = std::result::Result<T, String>;
-const MAX_PIXELS: u64 = 36_000_000;
+// Audiveris rejects sheets above 20 million pixels. Leave headroom for rounding
+// and keep every retry below that hard limit.
+const MAX_PIXELS: u64 = 18_000_000;
 fn white(img: DynamicImage) -> RgbImage {
     let rgba = img.to_rgba8();
     ImageBuffer::from_fn(rgba.width(), rgba.height(), |x,y| {

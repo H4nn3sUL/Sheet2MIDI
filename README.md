@@ -25,6 +25,7 @@ remain in their original language or English.
 * Drag and drop PNG, JPEG, TIFF and PDF files into a sequential queue.
 * Automatic image scaling, staff spacing estimation and OMR retries.
 * Per-file progress, approximate remaining time and a quieter basic view.
+* Five selectable color themes, with Midnight as the default.
 * A detailed view for process logs, plus a clear-finished queue action.
 * Set a default tempo or override BPM, transpose by semitones and select PDF pages.
 * Export MIDI and optionally MusicXML, MXL, WAV, MP3 or OGG.
@@ -48,6 +49,8 @@ The portable build includes the required runtimes. Source builds require the eng
 The app renders PDF pages, estimates staff spacing and prepares images for Audiveris. It combines recognized MusicXML pages, applies tempo and transposition settings, then exports supported scores in Rust. Complex notation uses the bundled MuseScore fallback. Additional audio and compressed MusicXML exports also use MuseScore. A configured MuseScore path can point to its executable or install folder.
 
 OMR accuracy depends on scan quality. The app now retries with distinct scale targets and labels low resolution only when Audiveris reports a measured interline below 12 pixels. Check results for missed notes, tempo markings and cross-page ties. Page merging matches parts by name and order. The fixed WebView2 runtime in portable builds requires periodic updates.
+
+Pages with no usable notation are skipped so they do not stop the rest of a PDF. MuseScore fallback exports with factory settings and ignores recoverable score warnings. This helps with imperfect OMR output but cannot guarantee accurate recognition for every scan.
 
 If MuseScore is missing, open Settings and choose the MuseScore executable or
 its installation folder. The app checks common Windows install locations too.
