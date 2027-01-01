@@ -1,13 +1,14 @@
-.runs/
-output/
-node_modules/
-config.local.json
+# Rust
+/target/
+
+# Editor and OS
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+Desktop.ini
+
+# Local tooling and caches
 *.log
-src-tauri/target/
-bundle-assets/
-dist/
-build/testdata/
-build/*.exe
-src-tauri/gen/
-webview-data/
-runs/
+*.tmp
+.DS_Store

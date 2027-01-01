@@ -1,100 +1,107 @@
-<p align="center">
-  <img src="docs/studio.svg" alt="Sheet2MIDI – from score to MIDI" width="100%">
-</p>
+# Sheet2MIDI
 
-<p align="center">
-  <a href="https://github.com/H4nn3sUL/Sheet2MIDI/releases">Releases</a> ·
-  <a href="#quick-start">Quick start</a> ·
-  <a href="#development">Development</a> ·
-  <a href="THIRD_PARTY.md">Third-party notices</a>
-</p>
+Sheet music to MIDI, on your own PC. One native executable, about 4.4 MB.
+No bundled browser, no bundled Java, no account, no telemetry.
 
-Sheet2MIDI is a local Windows desktop studio for converting sheet music images and PDFs into MIDI. Built with Tauri 2 and Rust, it uses Audiveris for optical music recognition and MuseScore as a fallback for complex notation.
+![Sheet2MIDI icon](docs/icon.png)
 
-## Languages
+Drop a scan, a PDF or a MusicXML file on the window. Sheet2MIDI writes a
+Standard MIDI file, and optionally WAV, MusicXML, MXL, MP3 or OGG.
 
-The interface supports 18 languages: English, German, Spanish, French, Italian,
-Portuguese, Russian, Simplified Chinese, Japanese, Korean, Arabic, Dutch, Polish,
-Turkish, Ukrainian, Hindi, Indonesian and Vietnamese. Choose a language in the
-top bar. The selection is saved locally, and Arabic uses a right-to-left layout.
-Engine logs, operating-system dialogs and unrecognized technical errors may
-remain in their original language or English.
+- **MusicXML and MXL** are converted natively in milliseconds.
+- **PNG, JPG, TIFF and PDF** are recognized with Audiveris, which Sheet2MIDI
+  downloads once (85 MB, checksum verified) the first time you need it.
+- **MIDI** files are copied and can be rendered to WAV by the built-in
+  synthesizer.
+- **MP3 and OGG** need a MuseScore installation you provide yourself.
 
-## Features
+## Download
 
-* Drag and drop PNG, JPEG, TIFF and PDF files into a sequential queue.
-* Automatic image scaling, staff spacing estimation and OMR retries.
-* Per-file progress, approximate remaining time and a quieter basic view.
-* Five selectable color themes, with Midnight as the default.
-* A detailed view for process logs, plus a clear-finished queue action.
-* Set a default tempo or override BPM, transpose by semitones and select PDF pages.
-* Export MIDI and optionally MusicXML, MXL, WAV, MP3 or OGG.
-* Inspect scaled inputs, available Audiveris binary images and process logs.
-* Keep conversion data on your computer. Browse to installed engine files or folders in settings.
+Grab `Sheet2MIDI-<version>-win64.zip` from the
+[releases](https://github.com/H4nn3sUL/Sheet2MIDI/releases) page, unpack it and
+start `Sheet2MIDI.exe`. Windows 10 or later, 64-bit. No installer.
 
-<p align="center"><img src="docs/workflow.svg" alt="Illustration of conversion options and output formats" width="90%"></p>
-<p align="center"><sub>Illustration of the export workspace.</sub></p>
+## Desktop app
 
-## Quick start
+The window has three areas:
 
-1. Open [Releases](https://github.com/H4nn3sUL/Sheet2MIDI/releases).
-2. Download the Windows portable package when available and extract it to a writable folder.
-3. Start `Sheet2MIDI.exe`, choose a language, select your export options and add a score.
-4. Find results in `output/` and diagnostics in `runs/`.
+- **Queue** (center): drop files or folders, or use *Select files*. Each entry
+  shows its stage, a progress bar and the files it produced. Click a file chip
+  to open it, or *Show in folder* to reveal it in Explorer.
+- **Conversion** (left): extra formats, default tempo, transposition, PDF page
+  selection (`1-3,5`) and, under *Advanced*, render resolution, staff spacing,
+  timeout and margin cropping.
+- **Engines** (left): Audiveris status with a one-click install, and the
+  optional MuseScore path.
 
-The portable build includes the required runtimes. Source builds require the engine assets described below.
+*Start* runs the queue, *Stop* cancels the running conversion, *Retry* repeats
+a failed entry. Settings are saved automatically.
 
-## How it works
+Five themes (Midnight, Ivory, Ocean, Forest, Rose) and 18 languages are in the
+top bar. The labels shared with version 1 are translated in every language;
+labels added in 2.0 are translated into German and shown in English otherwise.
 
-The app renders PDF pages, estimates staff spacing and prepares images for Audiveris. It combines recognized MusicXML pages, applies tempo and transposition settings, then exports supported scores in Rust. Complex notation uses the bundled MuseScore fallback. Additional audio and compressed MusicXML exports also use MuseScore. A configured MuseScore path can point to its executable or install folder.
+## Command line
 
-OMR accuracy depends on scan quality. The app now retries with distinct scale targets and labels low resolution only when Audiveris reports a measured interline below 12 pixels. Check results for missed notes, tempo markings and cross-page ties. Page merging matches parts by name and order. The fixed WebView2 runtime in portable builds requires periodic updates.
+The same executable is a command line tool when you pass arguments:
 
-Pages with no usable notation are skipped so they do not stop the rest of a PDF. MuseScore fallback exports with factory settings and ignores recoverable score warnings. This helps with imperfect OMR output but cannot guarantee accurate recognition for every scan.
-
-If MuseScore is missing, open Settings and choose the MuseScore executable or
-its installation folder. The app checks common Windows install locations too.
-Otherwise download MuseScore Studio from [musescore.org/download](https://musescore.org/download),
-install it, then use **Find installed tools** or **Browse** and save Settings.
-
-## Development
-
-Requirements include Windows x64, Rust with the MSVC toolchain, Node.js for fixture generation, and the engine assets. Install Audiveris and MuseScore locally and make `pdftoppm` available before preparing assets.
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File build/prepare-assets.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File build/package.ps1
+```text
+Sheet2MIDI song.musicxml --formats wav
+Sheet2MIDI scan.pdf --pages 1-3 --formats wav,mxl --out C:\Music
+Sheet2MIDI --install-audiveris
+Sheet2MIDI scan.png --json
 ```
 
-Run these commands from the repository root.
-
-The package script runs Rust tests, builds the release and creates `dist/Sheet2MIDI-portable-win64.zip`. Run the integration smoke test with
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File build/smoke.ps1
-```
-
-The smoke test checks low-resolution PNG and multi-page PDF conversion with a BPM override and transposition. It requires the portable directory produced by the package build.
-
-Run `node --test test/i18n.test.js` to validate all language tables.
-The [release draft workflow](.github/workflows/prepare-release-draft.yml)
-builds the native executable and assembles a draft using the engines from the
-0.3.0 multilingual release. It never publishes the draft automatically.
-
-## Repository layout
-
-| Path | Purpose |
+| Option | Meaning |
 | --- | --- |
-| `src-tauri/` | Rust pipeline, MIDI exporter and native shell |
-| `desktop-ui/` | Embedded desktop interface |
-| `build/` | Asset preparation, packaging and smoke tests |
-| `test/` | Synthetic test fixture generators |
-| `docs/` | Project illustrations |
+| `--out <dir>` | Output folder (default: current folder) |
+| `--formats <list>` | Extra formats: `wav,musicxml,mxl,mp3,ogg` (MIDI is always written) |
+| `--bpm <n>` | Tempo for scores without a marking (default 120) |
+| `--override-bpm <n>` | Replace every tempo marking |
+| `--transpose <n>` | Semitones, -24 to 24 |
+| `--pages <ranges>` | PDF pages, e.g. `1-3,5` |
+| `--dpi <n>` | PDF render resolution (default 300) |
+| `--interline <px>` | Target staff spacing for recognition (default 18) |
+| `--no-crop` | Keep white margins |
+| `--timeout <s>` | Time limit per external step (default 600) |
+| `--audiveris <dir>` | Audiveris folder containing `app\` and `runtime\` |
+| `--musescore <exe>` | MuseScore executable for MP3/OGG |
+| `--install-audiveris` | Download and install Audiveris 5.11.0 |
+| `--json` | One JSON object per input |
+| `--quiet` | No progress output |
 
-Generated builds, engine copies, local settings and user scores are excluded from Git. Third-party components retain their own licenses. See [THIRD_PARTY.md](THIRD_PARTY.md) before distributing a bundle.
+Exit codes: `0` all converted, `1` at least one failure, `2` bad arguments.
 
-## Licenses & source provenance
+## How recognition works
 
-The wrapper invokes unmodified external tools. [Audiveris 5.11.0](https://github.com/Audiveris/audiveris/releases/tag/5.11.0) is licensed under AGPLv3 and [MuseScore 4.7.8](https://github.com/musescore/MuseScore/releases/tag/v4.7.8) under GPLv3. The bundle also includes [OpenJDK/Zulu](https://github.com/openjdk/jdk25u), [Poppler](https://gitlab.freedesktop.org/poppler/poppler) and Microsoft’s proprietary [WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/).
+1. PDF pages are rendered with the built-in Windows PDF API.
+2. Pages are cropped and scaled so the staff spacing suits Audiveris.
+3. All pages go through **one** Audiveris session, so the Java startup cost is
+   paid once per document.
+4. Pages that produced no score are retried together at a higher resolution,
+   up to three attempts.
+5. The recognized pages are merged and converted to MIDI natively.
 
-The [notices and license texts](THIRD_PARTY_NOTICES/README.md) list component versions and sources. See [Source access and redistribution](THIRD_PARTY_NOTICES/SOURCE_ACCESS.md) for source links, distribution requirements and outstanding provenance checks. [LICENSE](LICENSE) applies to the original wrapper code.
+Recognition quality depends on the scan: straight pages at 300 DPI work best.
+The speed of this step is the speed of Audiveris itself.
+
+## Privacy
+
+Nothing leaves the machine. The only network request Sheet2MIDI ever makes is
+the optional Audiveris download, and only when you click *Install*. After that
+the app works fully offline. Settings live in your user profile, engine files
+in the per-user application data folder.
+
+## Build from source
+
+```text
+cargo build --release
+```
+
+Rust 1.80 or newer. The release profile optimizes for size (link-time
+optimization, single codegen unit, stripped symbols).
+
+## License
+
+MIT. See [LICENSE](LICENSE). Third-party components and their licenses are
+listed in [THIRD_PARTY.md](THIRD_PARTY.md). Sheet2MIDI bundles none of them.
